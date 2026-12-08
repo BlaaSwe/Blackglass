@@ -30,7 +30,7 @@ FORMULA = "100 * log(price / lag(price, 1))"
 
 
 def open_lab_page(page, url, selector, ready_text=None):
-    """Wait for app startup and retry one stalled loopback navigation."""
+    """Wait for app startup and report stalled loopback requests."""
     pending = set()
     failed = []
 
@@ -53,23 +53,16 @@ def open_lab_page(page, url, selector, ready_text=None):
     for event, callback in listeners:
         page.on(event, callback)
     try:
-        for attempt, timeout in enumerate((12000, 25000)):
-            try:
-                page.goto(url, wait_until="commit", timeout=timeout)
-                ready = page.locator(selector)
-                if ready_text is None:
-                    ready.wait_for(state="attached", timeout=timeout)
-                else:
-                    expect(ready).to_contain_text(ready_text, timeout=timeout)
-                return
-            except (BrowserTimeout, AssertionError):
-                print(f"Loopback startup {attempt + 1} stalled for {url}. "
-                      f"Pending {sorted(pending)}. Failed {failed}.", file=sys.stderr, flush=True)
-                if attempt:
-                    raise
-                page.goto("about:blank", wait_until="commit", timeout=10000)
-                pending.clear()
-                failed.clear()
+        page.goto(url, wait_until="commit")
+        ready = page.locator(selector)
+        if ready_text is None:
+            ready.wait_for(state="attached", timeout=25000)
+        else:
+            expect(ready).to_contain_text(ready_text, timeout=25000)
+    except (BrowserTimeout, AssertionError):
+        print(f"Loopback startup stalled for {url}. Pending {sorted(pending)}. Failed {failed}.",
+              file=sys.stderr, flush=True)
+        raise
     finally:
         for event, callback in listeners:
             page.remove_listener(event, callback)

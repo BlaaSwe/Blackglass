@@ -2,6 +2,7 @@
 name = "btc-quant-lab"
 version = "0.1.0"
 edition = "2021"
+rust-version = "1.98.1"
 default-run = "btc-quant-lab"
 
 [[bin]]
@@ -16,5 +17,6 @@ path = "src/replay_cli.rs"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 sha2 = "0.10"
-tiny_http = "0.12"
+# The maintained fork fixes queue accounting when several connections wake idle workers.
+tiny_http = { package = "tiny_http_dh", version = "=0.12.4" }
 parquet = { version = "58", default-features = false, features = ["zstd"] }

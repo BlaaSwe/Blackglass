@@ -8,7 +8,7 @@ Blackglass is a local Bitcoin strategy research workbench. Build visual indicato
 
 ### Windows
 
-For a source checkout, install **64-bit Python 3.11 or newer**, **stable Rust with Cargo**, and the **Visual Studio C++ Build Tools** with the Windows SDK. Run these commands from the repository directory using PowerShell.
+For a source checkout, install **64-bit Python 3.11 or newer**, **Rust 1.98.1 or newer with Cargo**, and the **Visual Studio C++ Build Tools** with the Windows SDK. Run these commands from the repository directory using PowerShell.
 
 ```powershell
 python -m venv .venv
@@ -20,7 +20,7 @@ If you have the prebuilt Windows ZIP, extract it to a writable folder and double
 
 ### Linux and macOS
 
-Install Python 3.11 or newer, stable Rust with Cargo, and a native C compiler. Run these commands from the repository directory.
+Install Python 3.11 or newer, Rust 1.98.1 or newer with Cargo, and a native C compiler. Run these commands from the repository directory.
 
 ```sh
 python3 -m venv .venv
