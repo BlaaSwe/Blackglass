@@ -16,7 +16,7 @@ import unittest
 from contextlib import contextmanager
 
 try:
-    from playwright.sync_api import Error as BrowserError, expect, sync_playwright
+    from playwright.sync_api import Error as BrowserError, TimeoutError as BrowserTimeout, expect, sync_playwright
 except ImportError:
     sync_playwright = None
 
@@ -27,6 +27,52 @@ import market_archive
 NAME = "BTC hourly log change"
 OP = "user.btc-hourly-log-change.v1"
 FORMULA = "100 * log(price / lag(price, 1))"
+
+
+def open_lab_page(page, url, selector, ready_text=None):
+    """Wait for app startup and retry one stalled loopback navigation."""
+    pending = set()
+    failed = []
+
+    def started(request):
+        pending.add(request.url)
+
+    def finished(request):
+        pending.discard(request.url)
+
+    def aborted(request):
+        failed.append((request.url, request.failure))
+        finished(request)
+
+    def responded(response):
+        if response.status >= 400:
+            failed.append((response.url, response.status))
+
+    listeners = (("request", started), ("requestfinished", finished), ("requestfailed", aborted),
+                 ("response", responded))
+    for event, callback in listeners:
+        page.on(event, callback)
+    try:
+        for attempt, timeout in enumerate((12000, 25000)):
+            try:
+                page.goto(url, wait_until="commit", timeout=timeout)
+                ready = page.locator(selector)
+                if ready_text is None:
+                    ready.wait_for(state="attached", timeout=timeout)
+                else:
+                    expect(ready).to_contain_text(ready_text, timeout=timeout)
+                return
+            except (BrowserTimeout, AssertionError):
+                print(f"Loopback startup {attempt + 1} stalled for {url}. "
+                      f"Pending {sorted(pending)}. Failed {failed}.", file=sys.stderr, flush=True)
+                if attempt:
+                    raise
+                page.goto("about:blank", wait_until="commit", timeout=10000)
+                pending.clear()
+                failed.clear()
+    finally:
+        for event, callback in listeners:
+            page.remove_listener(event, callback)
 
 
 @contextmanager

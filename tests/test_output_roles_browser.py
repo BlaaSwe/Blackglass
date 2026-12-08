@@ -2,7 +2,7 @@
 import json
 import unittest
 
-from test_workshop_browser import temporary_lab
+from test_workshop_browser import open_lab_page, temporary_lab
 
 try:
     from playwright.sync_api import expect, sync_playwright
@@ -30,8 +30,7 @@ class OutputRolesBrowser(unittest.TestCase):
                         return stroke.apply(this, args);
                     };
                 })()""")
-                page.goto(base + query + "#studio", wait_until="commit")
-                expect(page.locator("#previewState")).to_contain_text("Preview ready", timeout=25000)
+                open_lab_page(page, base + query + "#studio", "#previewState", "Preview ready")
                 return page
 
             def outputs(page):

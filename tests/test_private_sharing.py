@@ -11,6 +11,7 @@ import unittest
 from unittest.mock import patch
 
 import test_research_api as service
+from test_workshop_browser import open_lab_page
 try:
     from playwright.sync_api import expect, sync_playwright
 except ImportError:
@@ -65,7 +66,7 @@ class PrivateSharing(unittest.TestCase):
                 downloaded.value.save_as(path)
                 return path,json.loads(path.read_bytes())
 
-            sender.goto(author.url+"/#backtest")
+            open_lab_page(sender, author.url + "/#backtest", '#bt-graph option[value="slope"]')
             sender.locator("#bt-graph").select_option("slope")
             expect(sender.locator("#bt-status")).to_contain_text("Ready")
             for field,value in (("start","2024-04-02"),("end","2024-04-10"),("fee_bps","7"),("stop_pct","1.4")):
@@ -78,14 +79,15 @@ class PrivateSharing(unittest.TestCase):
             strategy, payload = download(sender,"Download strategy","strategy.quant.json")
             self.assertEqual(payload["backtest"]["fee_bps"],7)
             self.assertEqual(payload["graph"]["custom_nodes"]["user.private-slope.v1"]["expression"],definition["expression"])
-            sender.goto(author.url+"/#workshop")
-            sender.reload()
+            sender.get_by_role("button", name="Close sharing", exact=True).click()
+            open_lab_page(sender, author.url + "/#workshop", '[data-w="library"] option[value="private-slope"]')
             sender.locator('[data-w="library"]').select_option(key)
             sender.locator('[data-w="share"]').click()
             indicator, payload = download(sender,"Download indicator","indicator.quant.json")
             self.assertEqual(payload["definition"]["expression"],definition["expression"])
+            sender.get_by_role("button", name="Close sharing", exact=True).click()
 
-            receiver.goto(recipient.url+"/#studio")
+            open_lab_page(receiver, recipient.url + "/#studio", "#previewState", "Preview ready")
             receiver.locator("#shareStrategy").click()
             receiver.locator("#shareFile").set_input_files(str(strategy))
             confirm = receiver.get_by_role("button",name="Import strategy",exact=True)
@@ -102,7 +104,7 @@ class PrivateSharing(unittest.TestCase):
             # A fresh browser with empty preferences exercises the saved strategy's own setup.
             clean = browser.new_page()
             clean.on("pageerror",lambda e: errors.append(str(e)))
-            clean.goto(recipient.url+"/#backtest")
+            open_lab_page(clean, recipient.url + "/#backtest", f'#bt-graph option[value="{saved["id"]}"]')
             clean.locator("#bt-graph").select_option(saved["id"])
             expect(clean.locator("#bt-fee_bps")).to_have_value("7")
             expect(clean.locator("#bt-start")).to_have_value("2024-04-02")
@@ -112,7 +114,7 @@ class PrivateSharing(unittest.TestCase):
             for field in ("settings","signal_values","signals","trades","equity","summary","native_ledger_sha256"):
                 self.assertEqual(expected[field],actual[field],field)
 
-            receiver.goto(recipient.url+"/#workshop")
+            open_lab_page(receiver, recipient.url + "/#workshop", '[data-w="library"] option[value="private-slope"]')
             receiver.locator('[data-w="share"]').click()
             receiver.locator("#shareFile").set_input_files(str(indicator))
             confirm = receiver.get_by_role("button",name="Import indicator",exact=True)
