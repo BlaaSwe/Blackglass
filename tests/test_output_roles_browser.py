@@ -30,7 +30,7 @@ class OutputRolesBrowser(unittest.TestCase):
                         return stroke.apply(this, args);
                     };
                 })()""")
-                page.goto(base + query + "#studio")
+                page.goto(base + query + "#studio", wait_until="commit")
                 expect(page.locator("#previewState")).to_contain_text("Preview ready", timeout=25000)
                 return page
 
@@ -71,7 +71,7 @@ class OutputRolesBrowser(unittest.TestCase):
 
             self.assertEqual(only_saved(editor, sender)["outputs"][0]["role"], "exit")
             self.assertEqual(only_saved(editor, sender)["outputs"][0]["color"], color)
-            editor.reload()
+            editor.reload(wait_until="commit")
             expect(editor.locator("#previewState")).to_contain_text("Preview ready")
             check_style(editor)
             editor.locator("#shareStrategy").click()

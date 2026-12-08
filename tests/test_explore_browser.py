@@ -19,7 +19,7 @@ class ExploreBrowser(unittest.TestCase):
             errors, previews = [], []
             page.on("pageerror", lambda exc: errors.append(str(exc)))
             page.on("request", lambda r: previews.append(r.post_data_json) if r.url.endswith("/api/preview") else None)
-            page.goto(root+"/#studio")
+            page.goto(root+"/#studio", wait_until="commit")
             examples = page.get_by_role("button", name="Examples",exact=True)
             expect(examples).to_be_enabled(timeout=20000)
             name = page.get_by_label("Graph name",exact=True)

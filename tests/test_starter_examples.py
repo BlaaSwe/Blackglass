@@ -87,7 +87,7 @@ class StarterExamples(unittest.TestCase):
                 errors = []
                 page.on("pageerror", lambda exc: errors.append(str(exc)))
                 def link(key):
-                    page.goto(self.url.rstrip("/") + "/?starter=" + key + "#studio")
+                    page.goto(self.url.rstrip("/") + "/?starter=" + key + "#studio", wait_until="commit")
                 name = page.get_by_label("Graph name", exact=True)
                 state = page.locator("#previewState")
                 link(IDS[0])
@@ -105,7 +105,7 @@ class StarterExamples(unittest.TestCase):
                 dialog = page.get_by_role("dialog", name="Open starter example?")
                 dialog.get_by_role("button", name="Keep my draft").click()
                 expect(name).to_have_value("My crossover variation")
-                page.reload()
+                page.reload(wait_until="commit")
                 expect(name).to_have_value("My crossover variation")
                 link(IDS[2])
                 dialog.get_by_role("button", name="Replace draft").click()
@@ -114,7 +114,7 @@ class StarterExamples(unittest.TestCase):
                 self.assertNotIn("starter=", page.url)
                 name.fill("Edited outcome study")
                 name.press("Enter")
-                page.reload()
+                page.reload(wait_until="commit")
                 expect(name).to_have_value("Edited outcome study")
                 link("low-pass")
                 expect(name).to_have_value("Edited outcome study")
