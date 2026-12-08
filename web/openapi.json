@@ -3,7 +3,7 @@
   "info": {
     "title": "Blackglass local API",
     "version": "1.0.0",
-    "description": "Local node-graph research over archived Binance BTCUSDT hourly spot OHLCV. The local process binds to 127.0.0.1. All writes require application/json and browser writes must have the same HTTP origin as the service. Graph limits apply before the service publishes a new immutable run. Stored results remain readable after data refreshes. The /api/research routes run pinned walk-forward studies on the separate Binance BTCUSDT USD-M perpetual tape. Every research POST requires an explicit matching Origin."
+    "description": "Local node-graph research over registered OHLCV tapes. The local process binds to 127.0.0.1. All writes require application/json and browser writes must have the same HTTP origin as the service. Graph limits apply before the service publishes a new immutable run. Stored results remain readable after data refreshes. The /api/research routes use separately pinned perpetual tapes. Every research or market import POST requires an explicit matching Origin."
   },
   "servers": [
     {
@@ -772,6 +772,194 @@
               }
             }
           }
+        }
+      }
+    },
+    "/api/datasets": {
+      "get": {
+        "operationId": "datasets",
+        "summary": "List local primary tapes and eligible secondary market inputs.",
+        "responses": {
+          "200": {
+            "description": "Local tape identifiers, instruments, quote currencies, coverage and revisions.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["datasets"],
+                  "properties": {"datasets": {"type": "array", "items": {"type": "object"}}}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/datasets/{datasetId}": {
+      "get": {
+        "operationId": "marketDataset",
+        "summary": "Inspect an installed market tape.",
+        "parameters": [
+          {"name": "datasetId", "in": "path", "required": true, "schema": {"type": "string"}}
+        ],
+        "responses": {
+          "200": {"description": "Market data identity and coverage."},
+          "404": {"description": "This market is not installed."},
+          "400": {"description": "The dataset ID or tape is invalid."}
+        }
+      }
+    },
+    "/api/datasets/import": {
+      "post": {
+        "operationId": "importHourlyMarket",
+        "summary": "Register a 5-minute or hourly OHLCV CSV as a local Parquet tape.",
+        "parameters": [{"$ref": "#/components/parameters/ResearchOrigin"}],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["id", "instrument", "venue", "base_currency", "quote_currency", "csv"],
+                "additionalProperties": false,
+                "properties": {
+                  "id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,47}$"},
+                  "instrument": {"type": "string"},
+                  "venue": {"type": "string"},
+                  "base_currency": {"type": "string"},
+                  "quote_currency": {"type": "string"},
+                  "timeframe": {"type": "string", "enum": ["5m", "1h"], "default": "1h"},
+                  "timestamp_convention": {"type": "string", "enum": ["open", "close"], "default": "close"},
+                  "csv": {"type": "string", "description": "UTF-8 CSV up to 12 MiB. Columns include time, open, high, low, close and volume."}
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {"description": "Installed immutable market tape manifest."},
+          "400": {"description": "Invalid market metadata or data, or tape ID already used."},
+          "403": {"description": "The request did not originate from this local service."},
+          "413": {"description": "The request exceeds the market upload limit."},
+          "429": {"description": "Another market operation is running."}
+        }
+      }
+    },
+    "/api/datasets/download": {
+      "post": {
+        "operationId": "downloadHourlyMarket",
+        "summary": "Install checksum-verified Binance spot 5-minute or hourly candles.",
+        "description": "Downloads up to 24 consecutive completed UTC months from the public Binance spot archive. last_month defaults to first_month. Published tapes have immutable IDs.",
+        "parameters": [{"$ref": "#/components/parameters/ResearchOrigin"}],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["base_currency", "quote_currency", "first_month"],
+                "additionalProperties": false,
+                "properties": {
+                  "base_currency": {"type": "string", "pattern": "^[A-Za-z0-9]{1,16}$"},
+                  "quote_currency": {"type": "string", "pattern": "^[A-Za-z0-9]{1,16}$"},
+                  "timeframe": {"type": "string", "enum": ["5m", "1h"], "default": "1h"},
+                  "first_month": {"type": "string", "pattern": "^20[0-9]{2}-(0[1-9]|1[0-2])$"},
+                  "last_month": {"type": "string", "pattern": "^20[0-9]{2}-(0[1-9]|1[0-2])$"}
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {"description": "Immutable dataset manifest and archive receipts."},
+          "400": {"description": "Invalid input or archives unavailable or incomplete."},
+          "403": {"description": "The request did not originate from this local service."},
+          "429": {"description": "Another market operation is running."},
+          "504": {"description": "The market operation timed out."}
+        }
+      }
+    },
+    "/api/datasets/refresh": {
+      "post": {
+        "operationId": "refreshHourlyMarket",
+        "summary": "Extend a registered Binance spot tape.",
+        "description": "Fetches unobserved ranges up to the latest closed candle at the tape's timeframe. The previous dataset stays available at its original revision. The built-in rolling BTC archive uses /api/refresh.",
+        "parameters": [{"$ref": "#/components/parameters/ResearchOrigin"}],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["dataset_id"],
+                "additionalProperties": false,
+                "properties": {"dataset_id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,47}$"}}
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Refresh result and current dataset manifest.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["dataset", "changed", "previous_id", "latest_closed", "added", "remaining", "more_available"],
+                  "properties": {
+                    "dataset": {"type": "object"},
+                    "changed": {"type": "boolean"},
+                    "previous_id": {"type": "string"},
+                    "latest_closed": {"type": "integer", "description": "Latest eligible candle close in UTC seconds."},
+                    "added": {"type": "integer", "minimum": 0},
+                    "remaining": {"type": "integer", "minimum": 0},
+                    "more_available": {"type": "boolean", "description": "Another bounded catch-up pass can cover unrequested bars."}
+                  }
+                }
+              }
+            }
+          },
+          "400": {"description": "The tape is ineligible, its integrity failed, or provider data was unavailable or invalid."},
+          "403": {"description": "The request did not originate from this local service."},
+          "429": {"description": "Another market operation is running."},
+          "504": {"description": "The market operation timed out."}
+        }
+      }
+    },
+    "/api/datasets/auto-refresh": {
+      "get": {
+        "operationId": "autoRefreshMarkets",
+        "summary": "Read the workspace's automatic market refresh selections.",
+        "responses": {
+          "200": {"description": "An availability flag and selected entries with stable selection_id, current dataset_id, status and next check time."}
+        }
+      },
+      "post": {
+        "operationId": "setAutoRefreshMarket",
+        "summary": "Enable or disable automatic refresh for a market tape.",
+        "description": "The local server saves the selection and checks for closed candles while it is running.",
+        "parameters": [{"$ref": "#/components/parameters/ResearchOrigin"}],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["dataset_id", "enabled"],
+                "additionalProperties": false,
+                "properties": {
+                  "dataset_id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,47}$"},
+                  "enabled": {"type": "boolean"}
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {"description": "Current automatic refresh selections."},
+          "400": {"description": "Invalid selection or market has no refresh source."},
+          "403": {"description": "The request did not originate from this local service."},
+          "409": {"description": "This server cannot manage the workspace's automatic refresh settings."}
         }
       }
     },
@@ -3667,6 +3855,19 @@
             "maxLength": 200,
             "description": "Nonblank, up to 200 UTF-8 bytes."
           },
+          "dataset_id": {
+            "type": "string",
+            "description": "Primary market tape ID. Omit for the active hourly BTC tape. Discover installed IDs with GET /api/datasets."
+          },
+          "market_window": {
+            "type": "object",
+            "description": "Pinned primary coverage (start, end, step in seconds) and revision. The server pins registered primary tapes."
+          },
+          "market_bindings": {
+            "type": "object",
+            "additionalProperties": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+            "description": "Exact revisions keyed by dataset_id referenced by market_source nodes. Secondary series must match the primary timeframe. Values align on the UTC bar close and stay null when absent."
+          },
           "nodes": {
             "type": "array",
             "items": {
@@ -3721,6 +3922,7 @@
                 "enum": [
                   "source",
                   "study_input",
+                  "market_source",
                   "const",
                   "shift",
                   "mean",
@@ -5901,7 +6103,7 @@
           "count",
           "columns"
         ],
-        "description": "The candle at index i has time start + i × step. Nulls retain their original hourly positions. Columns are null only for an exact client cache hit."
+        "description": "The candle at index i has time start + i × step. Nulls retain their original bar positions. Columns are null only for an exact client cache hit."
       },
       "CompactPreview": {
         "type": "object",
@@ -5980,7 +6182,7 @@
           "lookahead": {
             "type": "integer",
             "minimum": 0,
-            "description": "Maximum future hourly offset needed by this output. A positive value identifies a retrospective label."
+            "description": "Maximum future offset in bars needed by this output. A positive value identifies a retrospective label."
           },
           "index": {
             "type": "integer"

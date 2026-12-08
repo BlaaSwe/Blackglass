@@ -221,7 +221,7 @@ def plan_sweep(graph, settings, spec, market=None, catalog=None):
     final_runs = n+promoted+1 if reserve else 0
     model = ("BTCUSDT USD-M 5m long/short, next open, scheduled funding at the five-minute mark-open proxy, "
              "active protective stops, bar-bounded intrabar exit time, no liquidation simulation."
-             if is_perp(graph) else "BTCUSDT hourly cash spot, long/cash, next open, optional percentage stop, no funding.")
+             if is_perp(graph) else f"{grid.spot_name(graph,market)} cash spot, long/cash, next open, optional percentage stop, no funding.")
     plan = {"schema_version":1, "spec":spec, "settings":settings, "folds":folds, "confirmation":confirmation,
             "graph_hash_input":ident("graph-definition", graph), "proposals":proposals, "period_role":grid.ROLE,
             "policy":{**POLICY, "execution":model},
@@ -240,7 +240,7 @@ def plan_sweep(graph, settings, spec, market=None, catalog=None):
 
 def prepare_sweep(client, graph, settings, spec):
     import search_replay
-    market = client.call("/api/datasets/btc-5m-noise-v1" if is_perp(graph) else "/api/dataset")
+    market = grid.market_for(client,graph)
     plan = plan_sweep(graph, settings, spec, market, client.call("/api/catalog"))
     pins = grid.current_pins(client, graph, market)
     pins["search_code_sha256"] = ident("parameter-search-implementation", file_hash(__file__), file_hash(search_replay.__file__))
@@ -253,7 +253,7 @@ def prepare_sweep(client, graph, settings, spec):
         nodes = {s[k] for k in ("signal", "exit_signal", "initial_stop", "trail_stop") if s.get(k) is not None}
         grid.perp.preview_selection(g, checked[key], nodes)
         p["graph_hash"] = checked[key]["graph_hash"]
-    pins["graph_hash"] = client.call("/api/validate", {"graph":graph})["graph_hash"]
+    grid.pin_graph(client, graph, pins)
     plan["pins"] = pins
     del plan["plan_id"]
     return {**plan, "plan_id":ident("graph-search-plan", plan)}
@@ -294,11 +294,7 @@ def _trial(replay, plan, candidate, inputs, fold, stage, start, end):
     g, settings = inputs
     try:
         result = replay.run(g, {**settings, "start":start, "end":end})
-        pins = plan["pins"]
-        keys = ("dataset_revision", "engine_sha256", "graph_hash", "instrument", "step_ms")
-        expected = (pins["dataset_revision"], pins["replay_sha256"], candidate["graph_hash"], pins["instrument"], pins["step_ms"])
-        if tuple(result[k] for k in keys) != expected:
-            raise grid.RevisionChanged("A graph, tape or execution revision changed during replay. Revalidate the search.")
+        grid.verify_trial(result, plan["pins"], candidate["graph_hash"])
         daily = grid.net_days(result, start, end)
         turnover = grid.reconcile(result)
         fields = ("initial_cash", "final_equity", "net_return", "net_pnl", "trade_count", "long_count", "short_count",

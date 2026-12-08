@@ -16,24 +16,26 @@ function Test-Lab {
     }
     return $true
 }
+function Test-LabPython($candidate) {
+    if (!$candidate -or !(Test-Path -LiteralPath $candidate)) { return $false }
+    & $candidate -c 'import importlib.util as u,importlib.metadata as m,sys; sys.exit(0 if sys.version_info >= (3,11) and all(u.find_spec(n) and m.version(n)==v for n,v in zip(sys.argv[1::2],sys.argv[2::2])) else 1)' numpy 2.3.5 pyarrow 26.0.1 tzdata 2023.3 optuna 4.1.0
+    return $LASTEXITCODE -eq 0
+}
 function Get-LabPython {
     $venv = Join-Path $labPath '.venv/Scripts/python.exe'
-    $python = Get-Command python -ErrorAction SilentlyContinue
-    foreach ($candidate in @($venv, $python.Source)) {
-        if ($candidate -and (Test-Path -LiteralPath $candidate)) {
-            & $candidate -c 'import importlib.util as u,importlib.metadata as m,sys; sys.exit(0 if sys.version_info >= (3,11) and all(u.find_spec(n) and m.version(n)==v for n,v in zip(sys.argv[1::2],sys.argv[2::2])) else 1)' numpy 2.3.5 pyarrow 26.0.1 tzdata 2023.3 optuna 4.1.0
-            if ($LASTEXITCODE -eq 0) { return $candidate }
-        }
+    if (Test-LabPython $venv) { return $venv }
+    $uv = Get-Command uv -CommandType Application -ErrorAction SilentlyContinue
+    if ($uv) {
+        Write-Host 'Preparing the Blackglass Python environment with uv.'
+        $pythonPath = & $uv.Source run --project $labPath --locked --no-dev python -c 'import sys; print(sys.executable)'
+        if ($LASTEXITCODE -eq 0 -and $pythonPath -and (Test-Path -LiteralPath $pythonPath)) { return $pythonPath }
     }
-    if (!(Test-Path -LiteralPath $venv)) {
-        if (!$python) { throw 'Install 64-bit Python 3.11 or newer and reopen Blackglass.' }
-        & $python.Source -m venv (Join-Path $labPath '.venv')
-        if ($LASTEXITCODE -ne 0) { throw 'A local Python environment could not be created. Check the installed Python version.' }
+    $python = (Get-Command python -CommandType Application -ErrorAction SilentlyContinue).Source
+    if (Test-LabPython $python) { return $python }
+    if ($uv) {
+        throw 'uv could not prepare Blackglass. Run uv sync --locked --no-dev in the Blackglass folder to diagnose setup.'
     }
-    Write-Host 'Installing the analysis dependencies into .venv in this folder.'
-    & $venv -m pip install -r (Join-Path $labPath 'requirements.txt') | Out-Host
-    if ($LASTEXITCODE -ne 0) { throw 'Python dependency setup failed. Install the packages in requirements.txt and reopen Blackglass.' }
-    return $venv
+    throw 'Install uv from https://docs.astral.sh/uv/getting-started/installation/ and reopen Blackglass.'
 }
 $build = Join-Path $labPath 'target/release/btc-quant-lab.exe'
 if ($Rebuild -or (!(Test-Lab) -and !(Test-Path -LiteralPath $build))) {

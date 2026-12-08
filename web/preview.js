@@ -1,13 +1,13 @@
 "use strict";
 
-// Each cache entry is a complete, immutable window of actual hourly candles.
+// Each cache entry is a complete, immutable window of actual candles.
 // In-flight requests retain the exact entry they offered, even after eviction.
 function createMarketPreview(request, datasetInfo) {
   const entries = new Map();
   const rowBudget = 100000;
   const fields = ["open", "high", "low", "close", "volume"];
   let retainedRows = 0;
-  const key = (revision, start, end) => [revision, start, end].join("/");
+  const key = (dataset, revision, start, end) => [dataset, revision, start, end].join("/");
 
   function remember(id, entry) {
     if (entry.rows.length > rowBudget) return;
@@ -23,22 +23,26 @@ function createMarketPreview(request, datasetInfo) {
   }
 
   return async function preview(path, body) {
-    const data = body.graph?.market_window ?? datasetInfo();
-    const from = Math.max(body.start ?? data.start, data.start);
-    const through = Math.min(body.end ?? data.end, data.end);
-    const start = data.start + Math.ceil((from - data.start) / data.step) * data.step;
-    const end = data.start + Math.floor((through - data.start) / data.step) * data.step;
-    const entry = entries.get(key(data.revision, start, end));
+    const dataset = body.graph?.dataset_id || "btc-spot-1h";
+    const data = body.graph?.market_window ?? datasetInfo(dataset);
+    let entry = null;
+    if (data?.revision && (!data.id || data.id === dataset) && [data.start, data.end, data.step].every(Number.isSafeInteger) && data.step > 0) {
+      const from = Math.max(body.start ?? data.start, data.start);
+      const through = Math.min(body.end ?? data.end, data.end);
+      const start = data.start + Math.ceil((from - data.start) / data.step) * data.step;
+      const end = data.start + Math.floor((through - data.start) / data.step) * data.step;
+      entry = entries.get(key(dataset, data.revision, start, end));
+    }
     const query = { ...body, response_format: "compact" };
     if (entry) query.market_cache = entry.token;
     const result = await request(path, query);
     if (Array.isArray(result.rows)) return result; // A previously running release can still serve the UI.
     const m = result.market;
-    if (!m || !Number.isSafeInteger(m.count) || m.count < 1 || ![300, 3600].includes(m.step) ||
+    if (!m || !Number.isSafeInteger(m.count) || m.count < 1 || !Number.isSafeInteger(m.step) || m.step <= 0 ||
         m.start !== result.window.start || m.start + (m.count - 1) * m.step !== result.window.end)
       throw new Error("The returned candle grid does not match the preview window.");
     const token = {dataset_revision: result.dataset_revision, start: result.window.start, end: result.window.end};
-    const id = key(token.dataset_revision, token.start, token.end);
+    const id = key(result.dataset?.id || dataset, token.dataset_revision, token.start, token.end);
     let rows;
     if (m.columns === null) {
       if (!entry || entry.token.dataset_revision !== token.dataset_revision || entry.token.start !== token.start || entry.token.end !== token.end)

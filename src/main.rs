@@ -1,4 +1,5 @@
 use btc_quant_lab::{engine, formula};
+mod auto_refresh;
 mod experiments;
 mod market;
 mod nodes;
@@ -8,7 +9,7 @@ mod store;
 
 use serde_json::{json, Value};
 use std::fs;
-use std::io::Read;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::{mpsc, Arc, Mutex, RwLock};
@@ -66,11 +67,14 @@ struct App {
     intraday: Option<Arc<market::Dataset>>,
     intraday_clock: Option<Arc<market::Dataset>>,
     hawkes_reference: Option<Arc<market::Dataset>>,
+    markets: market::Registry,
     evaluating: Mutex<()>,
     backtesting: Mutex<()>,
     engine_sha256: String,
     backtest_home: PathBuf,
     refreshing: Mutex<()>,
+    importing_market: Mutex<()>,
+    auto_refresh: auto_refresh::AutoRefresh,
     research: experiments::Research,
 }
 
@@ -143,6 +147,101 @@ fn body(req: &mut Request) -> ApiResult<Value> {
     Ok(result)
 }
 
+fn require_market_origin(req: &Request) -> ApiResult<()> {
+    let host = header(req, "Host").unwrap_or("");
+    let origin = format!("http://{host}");
+    let mut origins = req.headers().iter().filter(|h| h.field.equiv("Origin"));
+    if !origins.next().is_some_and(|h| h.value.as_str().eq_ignore_ascii_case(&origin)) || origins.next().is_some() {
+        return Err(ApiError(403, json!({"error":"Market changes require the local application Origin."})));
+    }
+    Ok(())
+}
+
+fn write_market(req: &mut Request, app: &App, operation: &str) -> ApiResult<Value> {
+    require_market_origin(req)?;
+    let _guard = app.importing_market.try_lock().map_err(|_| busy("A market operation is already running"))?;
+    let bytes = if operation == "web-import" {
+        // JSON escaping can increase the 12 MiB CSV size.
+        const LIMIT: usize = 24 * 1024 * 1024 + 4096;
+        let too_large = || ApiError(413, json!({"error":"The market import payload is too large."}));
+        if req.body_length().is_some_and(|n| n > LIMIT) {
+            return Err(too_large());
+        }
+        let mut bytes = Vec::new();
+        req.as_reader().take((LIMIT + 1) as u64).read_to_end(&mut bytes).map_err(bad)?;
+        if bytes.len() > LIMIT {
+            return Err(too_large());
+        }
+        bytes
+    } else {
+        serde_json::to_vec(&body(req)?).map_err(internal)?
+    };
+    run_market_tool(app, operation, &bytes)
+}
+
+fn run_market_tool(app: &App, operation: &str, bytes: &[u8]) -> ApiResult<Value> {
+    let mut command = Command::new(&app.python);
+    command.arg(app.root.join("market_import.py")).args([operation, "--root"])
+        .arg(&app.root).current_dir(&app.root)
+        .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        command.creation_flags(0x08000000);
+    }
+    let mut child = command.spawn().map_err(|_| internal("Could not start the local market tool."))?;
+    let stdout = child.stdout.take().unwrap();
+    let reader = std::thread::spawn(move || {
+        let mut output = Vec::new();
+        stdout.take(32_769).read_to_end(&mut output).map(|_| output)
+    });
+    if child.stdin.take().unwrap().write_all(bytes).is_err() {
+        let _ = child.kill();
+        let _ = child.wait();
+        return Err(internal("Could not send the request to the local market tool."));
+    }
+    let timeout = Duration::from_secs(if operation == "web-import" { 60 } else { 180 });
+    let start = Instant::now();
+    let success = loop {
+        if let Some(status) = child.try_wait().map_err(internal)? {
+            break status.success();
+        }
+        if start.elapsed() > timeout {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(ApiError(504, json!({"error":"Market operation timed out. Check the connection and try again."})));
+        }
+        std::thread::sleep(Duration::from_millis(25));
+    };
+    let output = reader.join().map_err(|_| internal("Could not read the local market result."))?.map_err(internal)?;
+    if output.len() > 32_768 {
+        return Err(internal("The local market result exceeds 32 KiB."));
+    }
+    let result: Value = serde_json::from_slice(&output)
+        .map_err(|_| internal("The local market tool did not return a result."))?;
+    if success {
+        Ok(result)
+    } else {
+        Err(bad(result["error"].as_str().unwrap_or("Market operation failed.")))
+    }
+}
+
+fn refresh_selected_market(app: &App, id: &str, automatic: bool) -> ApiResult<Value> {
+    let _guard = app.importing_market.try_lock().map_err(|_| busy("A market operation is already running"))?;
+    let id = app.auto_refresh.current_id(id)?;
+    if automatic && !app.auto_refresh.claim(&id)? {
+        return Ok(Value::Null);
+    }
+    let outcome = if id == market::DEFAULT_ID {
+        refresh(app)
+    } else {
+        let payload = serde_json::to_vec(&json!({"dataset_id":id})).map_err(internal)?;
+        run_market_tool(app, "web-refresh", &payload)
+    };
+    app.auto_refresh.record(&id, &outcome)?;
+    outcome
+}
+
 fn refresh(app: &App) -> ApiResult<Value> {
     let _guard = app
         .refreshing
@@ -162,6 +261,8 @@ fn refresh(app: &App) -> ApiResult<Value> {
         }
         Err(fs::TryLockError::Error(e)) => return Err(internal(e)),
     }
+    // Keep the outgoing BTC revision available to graphs that use it as an input.
+    app.markets.preserve_btc(&graph_dataset(app, &Value::Null)?)?;
     let path = market::active_path(&app.root.join("data"));
     let mut command = Command::new(&app.python);
     command
@@ -212,16 +313,54 @@ fn refresh(app: &App) -> ApiResult<Value> {
 }
 
 fn graph_dataset(app: &App, graph: &Value) -> ApiResult<Arc<market::Dataset>> {
-    match graph.get("dataset_id") {
-        None => app.data.read().map(|d| Arc::clone(&d)).map_err(|_| internal("Could not read dataset")),
-        Some(v) if v == "btc-5m-noise-v1" => app.intraday.clone()
+    let id = graph.get("dataset_id").map(|v| v.as_str().ok_or_else(|| bad("dataset_id must be a string"))).transpose()?;
+    let expected = graph.get("market_window").and_then(|v| v.get("revision"));
+    match id {
+        None | Some(market::DEFAULT_ID) => {
+            let data = app.data.read().map(|d| Arc::clone(&d)).map_err(|_| internal("Could not read dataset"))?;
+            if let Some(id) = id {
+                market::check_revision(id, &data.revision, expected)?;
+            }
+            Ok(data)
+        }
+        Some("btc-5m-noise-v1") => app.intraday.clone()
             .ok_or_else(|| not_found("BTC 5m study tape not installed")),
-        Some(v) if v == "btc-5m-clock-v1" => app.intraday_clock.clone()
+        Some("btc-5m-clock-v1") => app.intraday_clock.clone()
             .ok_or_else(|| not_found("BTC 5m clock study tape not installed")),
-        Some(v) if v == "btc-1h-hawkes-github-v1" => app.hawkes_reference.clone()
+        Some("btc-1h-hawkes-github-v1") => app.hawkes_reference.clone()
             .ok_or_else(|| not_found("Hawkes GitHub reference tape not installed")),
-        _ => Err(bad("Unknown graph dataset_id")),
+        Some(id) => app.markets.load(id, expected),
     }
+}
+
+fn dataset_info(app: &App, id: &str) -> ApiResult<Value> {
+    let mut info = graph_dataset(app, &json!({"dataset_id":id}))?.info();
+    if id == market::DEFAULT_ID {
+        let source = info["source"].as_str().unwrap_or("");
+        let venue = if source.contains("binance.") { "BINANCE" }
+            else if source.starts_with("Synthetic") { "Synthetic" }
+            else { "Local archive" };
+        info["id"] = json!(id);
+        info["instrument"] = json!("BTC/USDT");
+        info["venue"] = json!(venue);
+        info["market_type"] = json!("spot");
+        info["base_currency"] = json!("BTC");
+        info["quote_currency"] = json!("USDT");
+    }
+    Ok(info)
+}
+
+fn prepare_graph(app: &App, input: &Value) -> ApiResult<(Value, Value, Arc<market::Dataset>, market::Bindings)> {
+    let (mut graph, executable) = nodes::prepare(&app.root.join("data/nodes"), input)?;
+    let dataset = graph_dataset(app, &graph)?;
+    let id = graph["dataset_id"].as_str();
+    let is_default = id.is_none() || id == Some(market::DEFAULT_ID);
+    if id.is_some_and(|id| !market::LEGACY_IDS.contains(&id)) {
+        graph["market_window"] = dataset.window_pin();
+    }
+    let default = if is_default { dataset.clone() } else { graph_dataset(app, &Value::Null)? };
+    let bindings = market::resolve_bindings(&dataset, &mut graph, &executable, &default, &app.markets)?;
+    Ok((graph, executable, dataset, bindings))
 }
 
 fn api(req: &mut Request, app: &App, path: &str) -> ApiResult<Value> {
@@ -254,6 +393,25 @@ fn api(req: &mut Request, app: &App, path: &str) -> ApiResult<Value> {
             Ok(graph_dataset(app, &json!({"dataset_id":"btc-5m-clock-v1"}))?.info()),
         (Method::Get, "/api/datasets/btc-1h-hawkes-github-v1") =>
             Ok(graph_dataset(app, &json!({"dataset_id":"btc-1h-hawkes-github-v1"}))?.info()),
+        (Method::Get, "/api/datasets") => {
+            let mut list = vec![dataset_info(app, market::DEFAULT_ID)?];
+            for id in market::LEGACY_IDS {
+                if let Ok(mut info) = dataset_info(app, id) {
+                    let reference = id == "btc-1h-hawkes-github-v1";
+                    info["id"] = json!(id);
+                    info["instrument"] = json!("BTC/USDT");
+                    info["venue"] = json!(if reference { "GitHub reference" } else { "BINANCE" });
+                    info["market_type"] = json!(if reference { "reference" } else { "perpetual" });
+                    info["base_currency"] = json!("BTC");
+                    info["quote_currency"] = json!("USDT");
+                    list.push(info);
+                }
+            }
+            list.extend(app.markets.list());
+            Ok(json!({"datasets":list}))
+        }
+        (Method::Get, "/api/datasets/auto-refresh") => app.auto_refresh.view(),
+        (Method::Get, path) if path.starts_with("/api/datasets/") => dataset_info(app, &path[14..]),
         (Method::Get, "/api/experiments") => store::experiments(&exps),
         (Method::Get, path) if path.starts_with("/api/experiments/") => {
             store::experiment(&exps, &path[17..])
@@ -263,8 +421,8 @@ fn api(req: &mut Request, app: &App, path: &str) -> ApiResult<Value> {
             let expected = req["expected_revision"]
                 .as_u64()
                 .ok_or_else(|| bad("Supply expected_revision (0 for a new experiment)"))?;
-            let (graph, executable) = nodes::prepare(&node_dir, &req["graph"])?;
-            let checked = graph_dataset(app, &graph)?.validate(&graph, &executable)?;
+            let (graph, executable, dataset, bindings) = prepare_graph(app, &req["graph"])?;
+            let checked = dataset.validate(&graph, &executable, &bindings)?;
             store::save(
                 &exps,
                 &path[17..],
@@ -283,14 +441,30 @@ fn api(req: &mut Request, app: &App, path: &str) -> ApiResult<Value> {
             recordings::read(&runs,path[10..].strip_suffix("/window").unwrap(),false,Some(&body(req)?))
         }
         (Method::Post, "/api/validate") => {
-            let (graph, executable) = nodes::prepare(&node_dir, &body(req)?["graph"])?;
-            graph_dataset(app, &graph)?.validate(&graph, &executable)
+            let (graph, executable, dataset, bindings) = prepare_graph(app, &body(req)?["graph"])?;
+            dataset.validate(&graph, &executable, &bindings)
+        }
+        (Method::Post, "/api/datasets/import") => write_market(req, app, "web-import"),
+        (Method::Post, "/api/datasets/download") => write_market(req, app, "web-download"),
+        (Method::Post, "/api/datasets/auto-refresh") => {
+            require_market_origin(req)?;
+            app.auto_refresh.select(app, &body(req)?)
+        }
+        (Method::Post, "/api/datasets/refresh") => {
+            require_market_origin(req)?;
+            let request = body(req)?;
+            let id = request["dataset_id"].as_str().filter(|_| request.as_object().unwrap().len() == 1)
+                .ok_or_else(|| bad("Provide the installed dataset_id to refresh."))?;
+            if id == market::DEFAULT_ID {
+                return Err(bad("Use /api/refresh for the active BTC feed."));
+            }
+            refresh_selected_market(app, id, false)
         }
         (Method::Post, "/api/refresh") => {
             if req.body_length() != Some(0) {
                 body(req)?;
             }
-            refresh(app)
+            refresh_selected_market(app, market::DEFAULT_ID, false)
         }
         (_, _) => Err(not_found("Unknown API route or HTTP method")),
     }
@@ -329,11 +503,10 @@ fn calculate(
     if path == "/api/nodes/test" {
         input = nodes::test_request(&input)?;
     }
-    let (graph, executable) = nodes::prepare(&app.root.join("data/nodes"), &input["graph"])?;
+    let (graph, executable, dataset, bindings) = prepare_graph(app, &input["graph"])?;
     input["graph"] = graph;
     timings.prepare = preparing.elapsed();
-    let dataset = graph_dataset(app, &input["graph"])?;
-    let result = dataset.simulation(&input, &executable, recording, compact, &cache, timings)?;
+    let result = dataset.simulation(&input, &executable, &bindings, recording, compact, &cache, timings)?;
     if let market::Reply::Json(record) = result {
         let start = Instant::now();
         let saved = store::save_run(&app.root.join("data/runs"), record, &dataset)?;
@@ -584,10 +757,14 @@ fn serve() -> Result<(), String> {
             } else { None }
         },
         data: RwLock::new(Arc::new(data)),
+        markets: market::Registry::new(root.join("data/markets")),
+        auto_refresh: auto_refresh::AutoRefresh::new(&root.join("data")),
         root,
         evaluating: Mutex::new(()),
         refreshing: Mutex::new(()),
+        importing_market: Mutex::new(()),
     });
+    auto_refresh::start(&app);
     let (tx, rx) = mpsc::sync_channel::<Request>(12);
     let rx = Arc::new(Mutex::new(rx));
     for _ in 0..4 {

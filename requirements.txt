@@ -1,3 +1,4 @@
+# Legacy pip compatibility. The uv project and lockfile define the standard environment.
 numpy==2.3.5
 optuna==4.1.0
 pyarrow==26.0.1

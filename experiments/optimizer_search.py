@@ -76,7 +76,7 @@ def _compile(client, graph, settings, checked):
 def prepare_sweep(client, graph, settings, spec):
     require(isinstance(settings,dict), "Backtest settings must be an object.")
     spec, sizes, n, promoted = _settings(spec)
-    market = client.call("/api/datasets/btc-5m-noise-v1" if grid.is_perp(graph) else "/api/dataset")
+    market = grid.market_for(client,graph)
     settings = grid.normalized_settings(graph,settings,market)
     settings["period"] = "continuous"
     axes = spec["axes"]
@@ -93,14 +93,14 @@ def prepare_sweep(client, graph, settings, spec):
         p["graph_hash"] = _compile(client,*edited(graph,settings,p["parameters"]),checked)
         proposals.append(p)
     pins = grid.current_pins(client,graph,market)
-    pins["graph_hash"] = client.call("/api/validate",{"graph":graph})["graph_hash"]
+    grid.pin_graph(client, graph, pins)
     pins["optimizer_code_sha256"] = ident("optimizer-implementation",file_hash(__file__),
         file_hash(screening.__file__),file_hash(search_replay.__file__),file_hash(optimizer_proposals.__file__),runtime)
     count = len(folds)
     is_screening = search["training"] == "screening"
     execution = ("BTCUSDT USD-M 5m long/short, next open, scheduled funding at the five-minute mark-open proxy, "
                  "active protective stops, bar-bounded intrabar exit time, no liquidation simulation."
-                 if grid.is_perp(graph) else "BTCUSDT hourly cash spot, long/cash, next open, optional percentage stop, no funding.")
+                 if grid.is_perp(graph) else f"{grid.spot_name(graph,market)} cash spot, long/cash, next open, optional percentage stop, no funding.")
     policy = {**screening.POLICY,"execution":execution,
               "objective":"Highest mean daily net log growth with at least one closed trade.",
               "tie_break":"Equal training scores use the earlier ask ordinal in that fold.",

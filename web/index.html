@@ -44,6 +44,7 @@
     <script defer src="/explore.js"></script>
     <script defer src="/output-recipes.js"></script>
     <script defer src="/output-lab.js"></script>
+    <script defer src="/markets.js"></script>
     <script defer src="/app.js"></script>
   </head>
   <body data-view="studio">
@@ -128,6 +129,9 @@
           <button data-tab="experiments" title="Experiments">
             <svg class="icon" aria-hidden="true"><use href="#i-branch"></use></svg><span>Experiments</span>
           </button>
+          <button data-tab="markets" title="Markets">
+            <svg class="icon" aria-hidden="true"><use href="#i-feed"></use></svg><span>Markets</span>
+          </button>
           <div id="workspaceLinks"></div>
         </div>
         <details id="moreViews">
@@ -150,19 +154,13 @@
         </details>
       </nav>
       <details class="feed">
-        <summary title="Market data and refresh">
+        <summary title="Market data connection">
           <svg class="icon" aria-hidden="true"><use href="#i-feed"></use></svg
           ><span class="feed-name">Market data</span
           ><span class="service"><i id="serviceDot"></i><span id="serviceState">Connecting</span></span>
         </summary>
         <div class="connections">
-          <button id="refresh" title="Fetch newly closed BTC candles">Refresh data</button
-          ><label for="autoRefresh">Automatic refresh</label
-          ><select id="autoRefresh">
-            <option value="0">Off</option>
-            <option value="60">Every minute</option>
-            <option value="300">Every 5 min</option>
-          </select>
+          <a class="button" href="#markets">Manage markets</a>
         </div>
       </details>
     </aside>
@@ -263,6 +261,7 @@
         </div>
         </div>
         <div class="windowbar">
+          <button id="openMarkets" type="button" aria-haspopup="dialog">Graph market</button>
           <label
             ><svg class="icon" aria-hidden="true"><use href="#i-calendar"></use></svg>Window
             <select id="range">
@@ -301,6 +300,71 @@
         </section>
         <section id="workshop" class="view" hidden><div id="workshopHost"></div></section>
         <section id="backtest" class="view" hidden aria-label="Graph backtest"></section>
+        <section id="markets" class="view markets-workspace" hidden aria-labelledby="marketsTitle">
+          <header class="markets-header">
+            <h1 id="marketsTitle">Markets</h1>
+            <button type="button" id="refreshSelectedMarkets" class="primary" disabled>Refresh selected</button>
+          </header>
+          <p id="marketWorkspaceStatus" role="status" aria-atomic="true"></p>
+          <div class="markets-layout">
+            <section aria-label="Installed markets">
+              <div class="markets-toolbar">
+                <label>Show <select id="marketFilter">
+                  <option value="all">All installed</option>
+                  <option value="working">Working set</option>
+                  <option value="refresh">Auto-refreshing</option>
+                </select></label>
+                <span id="marketCounts"></span>
+              </div>
+              <div class="markets-scroll" tabindex="0" role="region" aria-label="Installed market table">
+                <table class="markets-table">
+                  <caption class="sr">Installed market tapes</caption>
+                  <thead><tr><th scope="col">Market</th><th scope="col">Coverage · UTC</th>
+                    <th scope="col">Use in graphs</th><th scope="col" title="Continues while Blackglass is running">Auto-refresh</th></tr></thead>
+                  <tbody id="marketRows"></tbody>
+                </table>
+              </div>
+            </section>
+            <section class="market-sources" aria-label="Add market data">
+              <details open>
+                <summary>Download Binance spot</summary>
+                <form id="marketDownload">
+                  <div class="market-import-fields">
+                    <label>Base asset <input name="base_currency" placeholder="ETH" maxlength="16" required /></label>
+                    <label>Quote <input name="quote_currency" value="USDT" maxlength="16" required /></label>
+                    <label>Timeframe <select name="timeframe">
+                      <option value="1h">1 hour</option><option value="5m">5 minutes</option>
+                    </select></label>
+                    <label>First month <input name="first_month" type="month" required /></label>
+                    <label>Last month <input name="last_month" type="month" required /></label>
+                  </div>
+                  <small>Download completed UTC months. Enable auto-refresh to add newer and missing candles.</small>
+                  <div><button id="marketDownloadSubmit" type="submit">Download</button></div>
+                </form>
+              </details>
+              <details>
+                <summary>Import OHLCV</summary>
+                <form id="marketImport">
+                  <label>CSV <input name="file" type="file" accept=".csv,text/csv" required /></label>
+                  <div class="market-import-fields">
+                    <label>Base asset <input name="base_currency" placeholder="EUR" maxlength="16" required /></label>
+                    <label>Quote <input name="quote_currency" placeholder="USD" maxlength="16" required /></label>
+                    <label>Venue <input name="venue" placeholder="Local feed" maxlength="80" required /></label>
+                    <label>Local ID <input name="id" placeholder="From base and quote" maxlength="48" pattern="[a-z0-9][a-z0-9_\-]{0,47}" /></label>
+                    <label>Timeframe <select name="timeframe">
+                      <option value="1h">1 hour</option><option value="5m">5 minutes</option>
+                    </select></label>
+                    <label>Candle timestamp <select name="timestamp_convention">
+                      <option value="close">Bar close (UTC)</option><option value="open">Bar open (UTC)</option>
+                    </select></label>
+                  </div>
+                  <small>Columns: time,open,high,low,close,volume. Use UTC ISO 8601 or Unix time. Up to 12 MiB.</small>
+                  <div><button id="marketImportSubmit" type="submit">Import CSV</button></div>
+                </form>
+              </details>
+            </section>
+          </div>
+        </section>
         <section id="experiments" class="view study-workspace" hidden aria-labelledby="study-title">
           <header class="study-heading">
             <div><h1 id="study-title">Experiments</h1><p id="study-source-label">BTCUSDT perpetual <span>·</span> Binance USD-M <span>·</span> Hourly UTC</p></div>
@@ -425,6 +489,21 @@
         </section>
       </div>
     </main>
+    <dialog id="marketDialog" aria-labelledby="marketTitle">
+      <div class="market-heading"><h2 id="marketTitle">Graph market</h2><button id="closeMarkets" type="button">Close</button></div>
+      <label>Local tape <select id="marketTape"></select></label>
+      <p id="marketCoverage"></p>
+      <div class="market-actions">
+        <button id="marketPrimary" type="button">Use as primary</button>
+        <label>Field <select id="marketField">
+          <option value="close">Close</option><option value="open">Open</option>
+          <option value="high">High</option><option value="low">Low</option><option value="volume">Volume</option>
+        </select></label>
+        <button id="marketInput" type="button">Add series</button>
+      </div>
+      <p id="marketStatus" role="status"></p>
+      <button id="manageMarkets" type="button" class="text-btn">Manage markets →</button>
+    </dialog>
     <dialog id="outputLab" aria-labelledby="outputTitle">
       <header>
         <h2 id="outputTitle">Signals &amp; targets</h2>

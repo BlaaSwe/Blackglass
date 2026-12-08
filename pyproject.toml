@@ -1,0 +1,20 @@
+[project]
+name = "blackglass"
+version = "0.1.0"
+description = "Local visual strategy research and historical replay"
+requires-python = ">=3.11"
+dependencies = [
+    "numpy==2.3.5",
+    "optuna==4.1.0",
+    "pyarrow==26.0.1",
+    "tzdata==2023.3; sys_platform == 'win32'",
+]
+
+[dependency-groups]
+dev = [
+    "jsonschema==4.19.2",
+    "playwright==1.60.0",
+]
+
+[tool.uv]
+package = false

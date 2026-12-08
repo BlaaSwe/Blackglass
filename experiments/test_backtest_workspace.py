@@ -7,32 +7,35 @@ from intraday_replay import simulate
 
 
 class FixtureClient:
-    def __init__(self):
+    def __init__(self, step=3600):
         self.start = utc("2024-06-01")
+        self.step = step
+        self.count = 86400 // step
         self.graph = {"name":"Fixture","nodes":[],"outputs":[
             {"node":"entry","name":"Entry score","unit":"bps","band":10},
             {"node":"avg","name":"Price average","unit":"USDT","band":0},
             {"node":"oracle","name":"Centered","unit":"USDT","band":0}]}
         self.desc = {o["node"]:{**o,"lookahead":int(o["node"]=="oracle")} for o in self.graph["outputs"]}
-        self.fields = {"open":[100]*24,"high":[107]*24,"low":[99]*24,"close":[100]*24,"volume":[1]*24}
+        self.fields = {field:[value]*self.count for field,value in
+                       {"open":100,"high":107,"low":99,"close":100,"volume":1}.items()}
         self.fields["low"][2] = 90
-        self.labels = [1,1,None,-1,1,0]+[0]*18
+        self.labels = [1,1,None,-1,1,0]+[0]*(self.count-6)
 
     def call(self, path, body=None):
         if path == "/api/dataset":
-            return {"step":3600,"start":(self.start+spot.HOUR)//1000,"end":(self.start+24*spot.HOUR)//1000,
-                    "revision":"abc","source":"Fixture hourly spot"}
+            return {"step":self.step,"start":self.start//1000+self.step,"end":self.start//1000+86400,
+                    "revision":"abc","source":"Fixture cash spot"}
         if path == "/api/validate":
             return {"graph_hash":"stable","outputs":list(self.desc.values())}
         self.assert_preview(path,body)
         outputs = [{**self.desc[o["node"]],"labels":self.labels,
                     "scores":[40 if v==1 else None if v is None else -25 if v==-1 else 2 for v in self.labels]
-                    if o["node"]=="entry" else [100]*24} for o in body["graph"]["outputs"]]
-        return {"dataset_revision":"abc","graph":body["graph"],"market":{"start":(self.start+spot.HOUR)//1000,
-                "step":3600,"count":24,"columns":self.fields},"outputs":outputs}
+                    if o["node"]=="entry" else [100]*self.count} for o in body["graph"]["outputs"]]
+        return {"dataset_revision":"abc","graph":body["graph"],"market":{"start":self.start//1000+self.step,
+                "step":self.step,"count":self.count,"columns":self.fields},"outputs":outputs}
 
     def assert_preview(self,path,body):
-        if path != "/api/preview" or body["start"]*1000 != self.start+spot.HOUR:
+        if path != "/api/preview" or body["start"]*1000 != self.start+self.step*1000:
             raise AssertionError("Unexpected spot preview")
 
 

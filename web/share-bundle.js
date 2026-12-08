@@ -63,6 +63,13 @@
         positiveInt(w.step) && named(w.revision) && w.revision.length <= 128, "Invalid pinned market window.");
       result.market_window = pick(w,["start","end","step","revision"]);
     }
+    if (own(g,"market_bindings")) {
+      check(object(g.market_bindings) && Object.keys(g.market_bindings).length <= 96 &&
+        Object.entries(g.market_bindings).every(([id, revision]) =>
+          /^[a-z0-9][a-z0-9_-]{0,47}$/.test(id) && typeof revision === "string" && /^[a-f0-9]{64}$/.test(revision)),
+        "Invalid pinned market inputs.");
+      result.market_bindings = {...g.market_bindings};
+    }
     const library = new Map(catalog.map(c => [c.op,c.definition]));
     const defs = {}, ids = new Set();
     result.nodes = g.nodes.map(source => {
@@ -119,10 +126,7 @@
     for (const k of ["start","end"]) if (own(s,k)) check(date(s[k]), "Use a UTC date in YYYY-MM-DD format for "+k+".");
     if (s.start && s.end) check(s.start < s.end, "The backtest end must follow the start.");
     let fixed;
-    if (!graph.dataset_id) {
-      fixed = {session:"always",period:"continuous",side:"long",initial_stop:null,trail_stop:null,initial_mult:1,trail_mult:1,trail_mode:"distance"};
-      if (s.start && s.end) check(Date.parse(s.end)-Date.parse(s.start)<=366*86400000, "Hourly spot supports up to 366 full days.");
-    } else if (graph.dataset_id === "btc-1h-hawkes-github-v1") {
+    if (graph.dataset_id === "btc-1h-hawkes-github-v1") {
       fixed = {side:"both",session:"always",period:"continuous",start:"2018-01-01",end:"2023-01-01",fee_bps:0,slippage_bps:0,stop_pct:null};
       check(!["exit_signal","initial_stop","trail_stop","initial_mult","trail_mult","trail_mode"].some(k => own(s,k)), "The hourly reference profile has fixed exit and stop rules.");
     } else if (["btc-5m-noise-v1","btc-5m-clock-v1"].includes(graph.dataset_id)) {
@@ -132,6 +136,9 @@
       const clock=graph.dataset_id==="btc-5m-clock-v1";
       check((!s.start || s.start >= (clock?"2024-01-01":"2024-02-01")) && (!s.end || s.end <= (clock?"2026-11-01":"2024-07-01")), "Choose dates inside the pinned five-minute tape.");
       if(clock) fixed={session:"ny",period:"continuous"};
+    } else if (!graph.dataset_id || graph.dataset_id === "btc-spot-1h" || [300,3600].includes(graph.market_window?.step)) {
+      fixed = {session:"always",period:"continuous",side:"long",initial_stop:null,trail_stop:null,initial_mult:1,trail_mult:1,trail_mode:"distance"};
+      if (s.start && s.end) check(Date.parse(s.end)-Date.parse(s.start)<=366*86400000, "Cash spot supports up to 366 full days.");
     } else {
       throw new Error("This dataset has no portable backtest profile. Share the graph without execution settings.");
     }

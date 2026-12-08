@@ -320,7 +320,7 @@ def summary(result):
         "name": result["graph"]["name"],
         "rows": len(result["rows"]),
         "outputs": outputs,
-    }
+    } | ({"dataset": result["dataset"]} if "dataset" in result else {})
 
 
 def window(start, end):
@@ -406,9 +406,15 @@ def sweep(client, graph, params, dates):
     if total > 64:
         raise ValueError("A sweep can contain up to 64 combinations")
     results = []
+    dataset_id = graph.get("dataset_id")
+    market_path = "/api/dataset"
+    if dataset_id is not None:
+        if not isinstance(dataset_id, str) or not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,47}", dataset_id):
+            raise ValueError("Invalid graph dataset_id")
+        market_path = "/api/datasets/" + dataset_id
     revision = (
         dates.get("expected_dataset_revision")
-        or client.call("/api/dataset")["revision"]
+        or client.call(market_path)["revision"]
     )
     for values in itertools.product(*params.values()):
         selected = dict(zip(params, values))
@@ -451,6 +457,7 @@ def main(argv=None):
     for name in (
         "catalog",
         "dataset",
+        "datasets",
         "refresh",
         "list",
         "runs",
@@ -545,6 +552,7 @@ def main(argv=None):
         "nodes": "/api/nodes",
         "node-language": "/api/nodes/language",
         "dataset": "/api/dataset",
+        "datasets": "/api/datasets",
         "list": "/api/experiments",
         "runs": "/api/runs",
     }

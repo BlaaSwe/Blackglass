@@ -1,6 +1,7 @@
 """Exercise the CLI and MCP against the compiled server in an isolated temporary project."""
 
 import concurrent.futures
+from contextlib import contextmanager
 import json
 import os
 from pathlib import Path
@@ -18,6 +19,160 @@ from quant import APIError, Client
 
 
 class Interfaces(unittest.TestCase):
+    def test_btc_secondary_refresh_and_restart(self):
+        from market_import import import_document
+
+        executable = PROJECT / "target/release" / (
+            "btc-quant-lab.exe" if os.name == "nt" else "btc-quant-lab"
+        )
+        if not executable.is_file():
+            self.skipTest("Build the release server first")
+
+        @contextmanager
+        def serve(root, binary):
+            server = subprocess.Popen(
+                [str(binary), "--root", str(root), "--port", "0", "--python", sys.executable],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+            )
+            try:
+                address = server.stdout.readline().strip().split()[-1]
+                yield Client(address)
+            finally:
+                server.terminate()
+                server.communicate(timeout=10)
+
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            (root / "data").mkdir()
+            (root / "web").mkdir()
+            binary = Path(shutil.copy2(executable, root / executable.name))
+            (root / "data/market.json").write_text(json.dumps({
+                "start": 0, "step": 3600, "source": "fixture",
+                "columns": {f: [100, 101, 102] for f in ("open", "high", "low", "close", "volume")},
+            }))
+            dataset = import_document({
+                "id": "eth-usdt", "instrument": "ETH/USDT", "venue": "Synthetic fixture",
+                "base_currency": "ETH", "quote_currency": "USDT",
+                "csv": "time,open,high,low,close,volume\n0,20,20,20,20,1\n10800,24,24,24,24,1\n",
+            }, root)
+            (root / "refresh_data.py").write_text(
+                "import json\n"
+                "from pathlib import Path\n"
+                "from sys import argv\n"
+                "path = Path(argv[-1])\n"
+                "tape = json.loads(path.read_bytes())\n"
+                "for column in tape['columns'].values():\n"
+                "    column.append(103)\n"
+                "path.write_text(json.dumps(tape))\n"
+                "print(json.dumps({'added':1,'last':10800}))\n"
+            )
+            graph = {
+                "version": 1, "name": "ETH with BTC input", "dataset_id": dataset["id"],
+                "nodes": [{"id": "btc", "op": "market_source", "params": {"dataset_id": "btc-spot-1h"}}],
+                "outputs": [{"node": "btc"}],
+            }
+            with serve(root, binary) as api:
+                old_rev = api.call("/api/dataset")["revision"]
+                before = api.call("/api/preview", {"graph": graph})
+                self.assertEqual(before["outputs"][0]["scores"], [100, 101, 102, None])
+                saved = api.call("/api/experiments/eth-with-btc", {"graph": graph, "expected_revision": 0}, "PUT")
+                self.assertEqual(saved["graph"]["market_bindings"]["btc-spot-1h"], old_rev)
+                self.assertFalse((root / "data/market-tapes" / (old_rev + ".parquet")).exists())
+                updated = api.call("/api/refresh", {})
+                self.assertNotEqual(updated["dataset"]["revision"], old_rev)
+                self.assertTrue((root / "data/market-tapes" / (old_rev + ".parquet")).is_file())
+                pinned = api.call("/api/preview", {"graph": saved["graph"]})
+                self.assertEqual(pinned["graph_hash"], before["graph_hash"])
+                self.assertEqual(pinned["outputs"], before["outputs"])
+                self.assertEqual(api.call("/api/preview", {"graph": graph})["outputs"][0]["scores"], [100, 101, 102, 103])
+            with serve(root, binary) as api:
+                saved = api.call("/api/experiments/eth-with-btc")
+                pinned = api.call("/api/preview", {"graph": saved["graph"]})
+                self.assertEqual(pinned["graph_hash"], before["graph_hash"])
+                self.assertEqual(pinned["outputs"], before["outputs"])
+
+    def check_registered_market_pins(self, api, root):
+        from market_import import import_document
+
+        dataset = import_document({
+            "id": "eth-usdt", "instrument": "ETH/USDT", "venue": "Synthetic fixture",
+            "base_currency": "ETH", "quote_currency": "USDT",
+            "csv": "time,open,high,low,close,volume\n3600,20,20,20,20,1\n10800,24,24,24,24,1\n",
+        }, root)
+        graph = {
+            "version": 1, "name": "Multi-market API fixture", "dataset_id": "eth-usdt",
+            "nodes": [
+                {"id": "eth", "op": "source"},
+                {"id": "btc", "op": "market_source", "params": {"dataset_id": "btc-spot-1h"}},
+            ],
+            "outputs": [{"node": "eth"}, {"node": "btc"}],
+        }
+        checked = api.call("/api/validate", {"graph": graph})
+        preview = api.call("/api/preview", {"graph": graph, "response_format": "compact"})
+        self.assertEqual(preview["dataset"]["revision"], dataset["revision"])
+        self.assertEqual(preview["outputs"][0]["scores"], [20., None, 24.])
+        self.assertEqual(preview["outputs"][1]["scores"], [100.4, 100.8, 101.2])
+        self.assertEqual(preview["graph_hash"], checked["graph_hash"])
+        self.assertEqual(preview["graph"]["market_bindings"], checked["market_bindings"])
+        canonical = preview["graph"]
+        for field, key in (("market_window", "revision"), ("market_bindings", "btc-spot-1h")):
+            stale = {**canonical, field: {**canonical[field], key: "0" * 64}}
+            with self.assertRaises(APIError) as changed:
+                api.call("/api/validate", {"graph": stale})
+            self.assertEqual(changed.exception.status, 409)
+
+        with (root / "data/markets/eth-usdt/market.parquet").open("ab") as tape:
+            tape.write(b"changed")
+        with self.assertRaisesRegex(APIError, "checksum changed"):
+            api.call("/api/datasets/eth-usdt")
+
+    def check_registered_five_minute_clock(self, api, root):
+        import hashlib
+        import market_archive
+
+        def publish(key, start, prices):
+            folder = root / "data" / "markets" / key
+            instrument = key.removesuffix("-5m").upper() + "/USDT"
+            market = {
+                "source": "Fixture", "start": start, "step": 300,
+                "columns": {f: prices for f in market_archive.FIELDS},
+            }
+            revision = hashlib.sha256(market_archive.json_bytes(market)).hexdigest()
+            tape = market_archive.publish(folder, market, revision, None)
+            self.assertEqual(market_archive.read(tape)[0], market)
+            (folder / "manifest.json").write_text(json.dumps({
+                "schema_version": 1, "id": key, "instrument": instrument, "venue": "Fixture",
+                "base_currency": key.removesuffix("-5m").upper(), "quote_currency": "USDT", "market_type": "spot",
+                "start": start, "end": start + (len(prices) - 1) * 300, "step": 300, "rows": len(prices),
+                "observed": len(prices) - prices.count(None), "missing": prices.count(None),
+                "revision": revision, "parquet_sha256": hashlib.sha256(tape.read_bytes()).hexdigest(),
+            }))
+            return revision
+
+        btc = publish("btc-5m", 3600, [100, 101, 102, 103])
+        eth = publish("eth-5m", 3900, [40, None, 42])
+        graph = {
+            "version": 1, "name": "Five-minute clock fixture", "dataset_id": "btc-5m",
+            "nodes": [
+                {"id": "btc", "op": "source"},
+                {"id": "eth", "op": "market_source", "params": {"dataset_id": "eth-5m"}},
+            ],
+            "outputs": [{"node": "btc"}, {"node": "eth"}],
+        }
+        preview = api.call("/api/preview", {"graph": graph, "response_format": "compact"})
+        self.assertEqual(preview["dataset_revision"], btc)
+        self.assertEqual(preview["graph"]["market_bindings"], {"eth-5m": eth})
+        self.assertEqual(preview["market"]["step"], 300)
+        self.assertEqual(preview["window"], {"start": 3600, "end": 4500, "step": 300})
+        self.assertEqual(preview["outputs"][1]["scores"], [None, 40., None, 42.])
+        recorded = api.call("/api/run", {"graph": graph})
+        self.assertEqual(api.call("/api/runs/" + recorded["id"]), recorded)
+        graph["nodes"][1]["params"]["dataset_id"] = "btc-spot-1h"
+        with self.assertRaisesRegex(APIError, "same timeframe"):
+            api.call("/api/validate", {"graph": graph})
+
     def test_roundtrip(self):
         executable = (
             PROJECT
@@ -84,6 +239,7 @@ class Interfaces(unittest.TestCase):
 
                 self.assertTrue(cli("catalog"))
                 self.assertEqual(cli("dataset")["missing"], 1)
+                self.assertEqual(cli("datasets")["datasets"][0]["id"], "btc-spot-1h")
                 self.assertTrue(cli("templates"))
                 graph = cli("template", "forward-return")
                 as_json = json.dumps(graph)
@@ -483,6 +639,7 @@ class Interfaces(unittest.TestCase):
                         ),
                         tool(22, "test_node", node_args),
                         tool(23, "node_language", {}),
+                        tool(24, "datasets", {}),
                     ]
                 )
                 mcp = subprocess.run(
@@ -494,12 +651,13 @@ class Interfaces(unittest.TestCase):
                 )
                 self.assertEqual(mcp.returncode, 0, mcp.stderr)
                 out = [json.loads(v) for v in mcp.stdout.splitlines()]
-                self.assertEqual(len(out), 24)
+                self.assertEqual(len(out), 25)
                 self.assertEqual(out[0]["result"]["protocolVersion"], "2025-11-25")
                 self.assertIn("sweep", [v["name"] for v in out[1]["result"]["tools"]])
                 advertised = {v["name"]: v for v in out[1]["result"]["tools"]}
                 self.assertIn("replay_intraday_experiment", advertised)
-                self.assertEqual(len(advertised), 30)
+                self.assertEqual(len(advertised), 31)
+                self.assertTrue(advertised["datasets"]["annotations"]["readOnlyHint"])
                 self.assertEqual(
                     {name for name in advertised if name.startswith("study_")},
                     {"study_catalog", "study_validate", "study_launch", "study_status",
@@ -544,7 +702,10 @@ class Interfaces(unittest.TestCase):
                 self.assertIsNone(payload(22)["id"])
                 self.assertAlmostEqual(payload(22)["outputs"][0]["scores"][0], 0.8)
                 self.assertIn("functions", payload(23))
+                self.assertEqual(payload(24), cli("datasets"))
                 self.assertEqual(cli("runs"), history)
+                self.check_registered_market_pins(api, root)
+                self.check_registered_five_minute_clock(api, root)
             finally:
                 service.terminate()
                 service.wait(timeout=10)

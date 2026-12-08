@@ -36,3 +36,26 @@ test("an in-flight cache hit retains its original entry past eviction", async ()
   release();
   assert.equal((await delayed).rows,one.rows);
 });
+
+test("switching pairs never reuses another market's candles even on the same revision and clock", async () => {
+  const pin = {revision:"shared",start:3600,end:3600,step:3600};
+  const hits = [];
+  const preview = createMarketPreview(async (_, query) => {
+    const id = query.graph.dataset_id;
+    const close = id === "eth-usd" ? 2000 : 150;
+    const hit = !!query.market_cache;
+    hits.push(hit);
+    const columns = Object.fromEntries(["open","high","low","close","volume"].map(name => [name,[close]]));
+    return {dataset:{id},dataset_revision:pin.revision,window:{start:3600,end:3600},
+      market:{start:3600,count:1,step:3600,columns:hit?null:columns}};
+  }, () => null);
+  const eth = {dataset_id:"eth-usd",market_window:pin};
+  const sol = {dataset_id:"sol-eur",market_window:pin};
+  const first = await preview("/api/preview",{graph:eth});
+  const second = await preview("/api/preview",{graph:sol});
+  assert.equal(first.rows[0].close,2000);
+  assert.equal(second.rows[0].close,150);
+  assert.equal((await preview("/api/preview",{graph:eth})).rows,first.rows);
+  assert.equal((await preview("/api/preview",{graph:{dataset_id:"unresolved"}})).rows[0].close,150);
+  assert.deepEqual(hits,[false,false,true,false]);
+});

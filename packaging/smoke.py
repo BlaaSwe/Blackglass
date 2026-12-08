@@ -16,7 +16,7 @@ from quant import Client
 
 
 @contextmanager
-def launched_demo():
+def launched_demo(root=ROOT):
     from demo_data import bootstrap
 
     suffix = ".exe" if os.name == "nt" else ""
@@ -24,7 +24,7 @@ def launched_demo():
     server, replay = (binaries / (name + suffix) for name in ("btc-quant-lab", "quant-replay"))
     if not server.is_file() or not replay.is_file():
         raise ValueError("Build both release binaries with cargo build --release --locked first.")
-    bootstrap()
+    bootstrap(root)
     with tempfile.TemporaryDirectory(prefix="quant-lab-smoke-") as work:
         work = Path(work)
         log = work / "server.log"
@@ -36,8 +36,8 @@ def launched_demo():
         }
         with log.open("wb") as stream:
             proc = subprocess.Popen(
-                [str(server), "--root", str(ROOT), "--port", "0", "--python", sys.executable],
-                cwd=ROOT, env=env, stdout=stream, stderr=subprocess.STDOUT,
+                [str(server), "--root", str(root), "--port", "0", "--python", sys.executable],
+                cwd=root, env=env, stdout=stream, stderr=subprocess.STDOUT,
             )
         try:
             deadline = time.monotonic() + 15

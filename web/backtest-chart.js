@@ -3,7 +3,9 @@
   "use strict";
   const HOUR = 3600000, DAY = 24 * HOUR;
   const stamp = ms => new Date(ms).toISOString().slice(0, 16).replace("T", " ");
-  const price = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format;
+  const normalPrice = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format;
+  const smallPrice = new Intl.NumberFormat("en-US", { maximumFractionDigits: 8 }).format;
+  const price = x => Math.abs(x) < 1 ? smallPrice(x) : normalPrice(x);
   const clamp = (n, low, high) => Math.max(low, Math.min(high, n));
   const ns = "http://www.w3.org/2000/svg";
   let serial = 0;
@@ -82,7 +84,7 @@
     const root = html("section", "btc-plot"), tools = html("div", "btc-plot-tools");
     const legend = html("div", "btc-plot-layers"), nav = html("div", "btc-plot-nav");
     const frame = html("div", "btc-plot-frame"), empty = html("p", "btc-plot-empty", "Run a backtest to chart its trades.");
-    const label = html("strong", "btc-plot-name", "BTCUSDT");
+    const label = html("strong", "btc-plot-name", "Price");
     const readout = html("output", "btc-plot-readout");
     readout.setAttribute("aria-live","off");
     const art = svg("svg", {class:"btc-plot-svg",role:"group",tabindex:0}, frame);
@@ -104,7 +106,7 @@
       b.setAttribute("aria-pressed", String(enabled[key]));
       legend.append(b);
     }
-    let bars = [], trades = [], signals = [], stops = [], values = [], unit = "", signalName = "";
+    let bars = [], trades = [], signals = [], stops = [], values = [], unit = "", signalName = "", quoteCurrency = "USDT";
     let tradeMap = new Map(), selected = null;
     const lineButton = legend.querySelector('[data-layer="values"]');
     let step = 300000, minT = 0, maxT = 0, lo = 0, hi = 0, layout, hoverMs = null, drag, pending = 0, destroyed = false;
@@ -154,12 +156,15 @@
     }
     function setRun(run, id = null) {
       step = Number.isSafeInteger(run?.step_ms) && run.step_ms > 0 ? run.step_ms : 300000;
-      const venue = (run?.instrument || "").includes("SPOT") ? "spot" : "USD-M perp";
-      label.textContent = run ? "BTCUSDT "+venue+" · "+(step===HOUR?"1h":step/60000+"m") : "BTCUSDT";
+      const venue = run?.execution_model === "github_signed_close_log_returns" ? "reference" :
+        (run?.instrument || "").includes("SPOT") ? "spot" : "USD-M perp";
+      quoteCurrency = run?.market?.quote_currency || "USDT";
+      const symbol = run?.market?.display_instrument || "BTCUSDT";
+      label.textContent = run ? symbol+" "+venue+" · "+(step===HOUR?"1h":step/60000+"m") : "Price";
       art.setAttribute("aria-label", label.textContent+" execution chart. Arrow keys inspect candles. Plus and minus zoom.");
       bars = run?.bars || []; signals = run?.signals || [];
       indicatorPanel.replaceChildren();
-      indicators=(run?.price_series || []).filter(s=>s.unit==="USDT" && s.values?.length===bars.length).map((s,i)=>{
+      indicators=(run?.price_series || []).filter(s=>s.unit===quoteCurrency && s.values?.length===bars.length).map((s,i)=>{
         const key="backtest.overlay."+s.node, name=s.name || s.node;
         const color={key,label:name,fallback:["#b6aea2","#8fb7bf","#b58da7","#a6b981"][i%4]};
         const row=html("label"), box=html("input");
@@ -319,7 +324,7 @@
       for (const [trade,kind,t,p] of markers) {
         const entry = kind === "entry", exact = entry || trade.exit_time_exact;
         const cx=x(t), cy=y(p), sign=trade.side==="long"?1:-1;
-        const name = kind+" · "+trade.side+" · "+price(p)+" USDT · "+
+        const name = kind+" · "+trade.side+" · "+price(p)+" "+quoteCurrency+" · "+
           (exact ? stamp(t)+" UTC" : stamp(trade.exit_bar_ms)+"–"+stamp(trade.exit_ms).slice(11)+" UTC · intrabar time unknown");
         const g=svg("g", {class:"btc-marker"+(trade.id===selected?" btc-selected-marker":""), role:"button",tabindex:0,
           "aria-label":name,"aria-pressed":String(trade.id===selected),"data-trade-id":trade.id,"data-marker":kind,

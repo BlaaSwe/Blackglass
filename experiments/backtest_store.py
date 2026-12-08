@@ -84,6 +84,8 @@ def publish(home, graph, result, *, key=None):
             tables["indicators"] = file_hash(stage / "indicators.parquet")
         checked_write(stage / "manifest.json", {"header": header, "tables": tables})
         summary = {k:result[k] for k in SUMMARY}
+        if "market" in result:
+            summary["market"] = result["market"]
         if "sweep_trial" in result:
             summary["sweep_trial"] = result["sweep_trial"]
         checked_write(stage / "summary.json", summary)
@@ -134,10 +136,8 @@ def dispatch(action, home, arg, request):
         from backtest_workspace import run_backtest
     elif graph.get("dataset_id") == "btc-1h-hawkes-github-v1":
         from backtest_hawkes import run_backtest
-    elif "dataset_id" not in graph:
-        from backtest_spot import run_backtest
     else:
-        raise ValueError("No execution profile for this graph dataset")
+        from backtest_spot import run_backtest
     try:
         result = run_backtest(Client("http://127.0.0.1:" + str(int(arg))), graph, request["settings"])
     except APIError as exc:

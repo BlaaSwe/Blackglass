@@ -8,11 +8,34 @@ import sys
 import tempfile
 
 import market_archive
+from market_import import import_document
 
 ROOT=Path(__file__).resolve().parent
 HOUR=3_600_000
 FILES=("data/market.parquet","walkforward/data/h1.parquet","walkforward/data/manifest.json",
        "walkforward/study.json","walkforward/period-roles.json")
+DEMO_PAIRS = (("ETH", 2200., 0.7), ("SOL", 98., 2.4))
+DEMO_MARKET_FILES = tuple(f"data/markets/demo-{asset.lower()}-usdt/{name}"
+                          for asset, _, _ in DEMO_PAIRS for name in ("manifest.json", "market.parquet"))
+
+
+def demo_pairs(root, start, hours):
+    for asset, base_price, phase in DEMO_PAIRS:
+        dataset_id = f"demo-{asset.lower()}-usdt"
+        if (root/"data/markets"/dataset_id/"manifest.json").is_file():
+            continue
+        rows = ["time_ms,open,high,low,close,volume"]
+        previous = base_price
+        for i in range(hours):
+            close = base_price*math.exp(.00004*i + .053*math.sin(i/110 + phase)
+                                        + .025*math.sin(i/17 + phase) + .008*math.cos(i/3.5))
+            high, low = max(previous,close)*1.002, min(previous,close)*.998
+            volume = 300 + 110*abs(math.sin(i/11 + phase))
+            rows.append(f"{start+i*HOUR},{previous:.8f},{high:.8f},{low:.8f},{close:.8f},{volume:.8f}")
+            previous = close
+        import_document({"id":dataset_id, "instrument":asset+"/USDT", "venue":"Synthetic demo",
+                         "base_currency":asset, "quote_currency":"USDT", "timestamp_convention":"open",
+                         "csv":"\n".join(rows)}, root)
 
 def compact(obj):
     return json.dumps(obj,separators=(",",":"),allow_nan=False).encode("utf-8")
@@ -22,6 +45,10 @@ def bootstrap(root=ROOT):
     tape=market_archive.active_path(root/"walkforward/data","h1")
     existing=[spot.exists(),tape.exists(),*((root/key).exists() for key in FILES[2:])]
     if all(existing):
+        manifest = json.loads((root / FILES[2]).read_bytes())
+        if manifest.get("source_notes","").startswith("Synthetic demo."):
+            fixture = manifest["fixture"]
+            demo_pairs(root, fixture["start_ms"], fixture["hourly_bars"])
         return False
     if any(existing):
         raise ValueError("Partial lab inputs found. Use an empty checkout for the synthetic demo.")
@@ -82,6 +109,7 @@ def bootstrap(root=ROOT):
         except OSError:
             for path in written:path.unlink()
             raise
+    demo_pairs(root, start, hours)
     return True
 
 

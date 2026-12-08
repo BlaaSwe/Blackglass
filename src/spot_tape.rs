@@ -27,14 +27,20 @@ pub type Prices = HashMap<String, Vec<Option<f64>>>;
 
 pub struct Tape {
     pub start: i64,
+    pub step: i64,
     pub source: Value,
     pub revision: String,
     pub columns: Prices,
 }
 
-fn checksum(start: i64, revision: &str, source: &str, columns: &Prices) -> String {
+fn checksum(start: i64, step: i64, revision: &str, source: &str, columns: &Prices) -> String {
     let mut sha = Sha256::new();
-    sha.update(b"quant-lab-spot-v1\0");
+    if step == 3600 {
+        sha.update(b"quant-lab-spot-v1\0");
+    } else {
+        sha.update(b"quant-lab-spot-v2\0");
+        sha.update(step.to_le_bytes());
+    }
     sha.update(revision.as_bytes());
     sha.update(start.to_le_bytes());
     sha.update(source.as_bytes());
@@ -105,7 +111,11 @@ pub fn read_floats(
 }
 
 pub fn read(path: &Path) -> ApiResult<Tape> {
-    let file = SerializedFileReader::new(File::open(path).map_err(internal)?).map_err(internal)?;
+    read_file(File::open(path).map_err(internal)?)
+}
+
+pub(crate) fn read_file(file: File) -> ApiResult<Tape> {
+    let file = SerializedFileReader::new(file).map_err(internal)?;
     let meta = file.metadata().file_metadata();
     let rows = meta.num_rows();
     let desc = meta.schema_descr();
@@ -127,9 +137,12 @@ pub fn read(path: &Path) -> ApiResult<Tape> {
             return Err(internal(format!("Unexpected spot Parquet column {key}")));
         }
     }
-    let field = |key| {
+    let metadata_value = |key| {
         meta.key_value_metadata()
             .and_then(|v| v.iter().find(|f| f.key == key))
+    };
+    let field = |key| {
+        metadata_value(key)
             .and_then(|f| f.value.as_deref())
             .ok_or_else(|| internal(format!("Missing Parquet metadata {key}")))
     };
@@ -143,8 +156,16 @@ pub fn read(path: &Path) -> ApiResult<Tape> {
     }
     let raw_source = field("quant_lab.source")?;
     let start: i64 = field("quant_lab.start")?.parse().map_err(internal)?;
-    if start.rem_euclid(3600) != 0 || start.checked_add((rows - 1) * 3600).is_none() {
-        return Err(internal("Invalid hourly Parquet clock"));
+    let step = if metadata_value("quant_lab.step").is_some() {
+        field("quant_lab.step")?.parse().map_err(internal)?
+    } else {
+        3600
+    };
+    if !matches!(step, 300 | 3600)
+        || start.rem_euclid(step) != 0
+        || start.checked_add((rows - 1) * step).is_none()
+    {
+        return Err(internal("Invalid spot Parquet clock"));
     }
     let source = serde_json::from_str(raw_source).map_err(internal)?;
     let mut columns: Prices = FIELDS
@@ -162,9 +183,9 @@ pub fn read(path: &Path) -> ApiResult<Tape> {
         if time
             .iter()
             .enumerate()
-            .any(|(i, t)| *t != start + (offset + i) as i64 * 3600)
+            .any(|(i, t)| *t != start + (offset + i) as i64 * step)
         {
-            return Err(internal("Discontinuous hourly Parquet clock"));
+            return Err(internal("Discontinuous spot Parquet clock"));
         }
         for (c, k) in FIELDS.iter().enumerate() {
             columns
@@ -175,12 +196,13 @@ pub fn read(path: &Path) -> ApiResult<Tape> {
         offset += n;
     }
     if offset != rows as usize
-        || checksum(start, &revision, raw_source, &columns) != field("quant_lab.sha256")?
+        || checksum(start, step, &revision, raw_source, &columns) != field("quant_lab.sha256")?
     {
         return Err(internal("Spot Parquet payload checksum mismatch"));
     }
     Ok(Tape {
         start,
+        step,
         source,
         revision,
         columns,
@@ -203,22 +225,27 @@ pub fn write_floats(
 fn write(
     file: File,
     start: i64,
+    step: i64,
     revision: &str,
     source: &Value,
     columns: &Prices,
 ) -> ApiResult<()> {
     let source = serde_json::to_string(source).map_err(internal)?;
-    let seal = checksum(start, revision, &source, columns);
+    let seal = checksum(start, step, revision, &source, columns);
+    let mut metadata = vec![
+        KeyValue::new("quant_lab.start".into(), start.to_string()),
+        KeyValue::new("quant_lab.revision".into(), revision.to_string()),
+        KeyValue::new("quant_lab.source".into(), source),
+        KeyValue::new("quant_lab.sha256".into(), seal),
+    ];
+    if step != 3600 {
+        metadata.push(KeyValue::new("quant_lab.step".into(), step.to_string()));
+    }
     let mut props = WriterProperties::builder()
         .set_dictionary_enabled(false)
         .set_compression(Compression::ZSTD(ZstdLevel::try_new(1).map_err(internal)?))
         .set_column_encoding(ColumnPath::from("time"), Encoding::DELTA_BINARY_PACKED)
-        .set_key_value_metadata(Some(vec![
-            KeyValue::new("quant_lab.start".into(), start.to_string()),
-            KeyValue::new("quant_lab.revision".into(), revision.to_string()),
-            KeyValue::new("quant_lab.source".into(), source),
-            KeyValue::new("quant_lab.sha256".into(), seal),
-        ]));
+        .set_key_value_metadata(Some(metadata));
     for k in FIELDS {
         props = props.set_column_encoding(ColumnPath::from(k), Encoding::BYTE_STREAM_SPLIT);
     }
@@ -228,7 +255,7 @@ fn write(
     for (i, chunk) in columns["close"].chunks(GROUP).enumerate() {
         let base = i * GROUP;
         let times: Vec<_> = (base..base + chunk.len())
-            .map(|r| start + r as i64 * 3600)
+            .map(|r| start + r as i64 * step)
             .collect();
         let mut group = writer.next_row_group().map_err(internal)?;
         let mut col = group.next_column().map_err(internal)?.unwrap();
@@ -255,6 +282,7 @@ pub fn pin(
     data: &Path,
     revision: &str,
     start: i64,
+    step: i64,
     source: &Value,
     columns: &Prices,
 ) -> ApiResult<PathBuf> {
@@ -265,6 +293,7 @@ pub fn pin(
         let tape = read(path)?;
         if tape.revision != revision
             || tape.start != start
+            || tape.step != step
             || tape.source != *source
             || tape.columns != *columns
         {
@@ -286,6 +315,7 @@ pub fn pin(
                 let active = read(&tmp)?;
                 if active.revision == revision {
                     if active.start != start
+                        || active.step != step
                         || active.source != *source
                         || active.columns != *columns
                     {
@@ -304,7 +334,7 @@ pub fn pin(
         };
         if !linked {
             let f = File::create_new(&tmp).map_err(internal)?;
-            write(f, start, revision, source, columns)?;
+            write(f, start, step, revision, source, columns)?;
             verify(&tmp)?;
         }
         match fs::hard_link(&tmp, &path) {

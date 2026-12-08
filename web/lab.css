@@ -1145,3 +1145,55 @@ body[data-view="automation"] .sectionhead [data-for="automation"] {
     font-size: 9px;
   }
 }
+#marketDialog {
+  width: min(460px, calc(100% - 24px));
+}
+#marketDialog .market-heading, #marketDialog .market-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+#marketDialog .market-heading { justify-content: space-between; margin-bottom: 8px; }
+#marketDialog .market-heading h2, #marketDialog p { margin: 0; }
+#marketDialog p:not(:empty) { padding: 6px 0; }
+#marketDialog #marketTape { min-width: 0; max-width: 100%; }
+body[data-view="markets"] :is(header.market,.desk-commands,.windowbar) { display:none; }
+.markets-header, .markets-toolbar {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:8px;
+}
+.markets-header { padding:5px 0 8px; border-bottom:1px solid var(--line); }
+.markets-header h1 { margin:0; }
+.markets-layout {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(245px,320px);
+  gap:14px;
+  padding-top:8px;
+}
+.markets-toolbar { margin-bottom:6px; }
+.markets-toolbar span, .markets-table small { color:var(--muted); }
+.markets-scroll { overflow:auto; border:1px solid var(--line); }
+.markets-table { width:100%; min-width:420px; border-collapse:collapse; text-align:left; }
+.markets-table :is(th,td) { padding:6px 8px; border-bottom:1px solid var(--line); }
+.markets-table tbody tr:last-child > * { border-bottom:0; }
+.markets-table :is(small,strong) { display:block; font-weight:normal; }
+.markets-table small { margin-top:3px; white-space:normal; }
+.markets-table input[type=checkbox] { margin:0; min-height:0; }
+#marketWorkspaceStatus { margin:0; white-space:pre-line; }
+#marketWorkspaceStatus:not(:empty) { padding-top:7px; }
+.markets-table td:last-child { min-width:92px; }
+.markets-table td:last-child small { max-width:32ch; overflow-wrap:anywhere; }
+.market-sources details { border:1px solid var(--line); padding:7px 8px; }
+.market-sources details + details { margin-top:6px; }
+.market-sources summary { cursor:pointer; }
+.market-sources form { display:grid; gap:7px; padding-top:8px; }
+.market-import-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 6px; }
+.market-import-fields label { display: grid; gap: 2px; min-width: 0; }
+.market-sources :is(input,select) { max-width:100%; min-width:0; }
+@media (max-width:900px) {
+  .markets-layout { grid-template-columns:minmax(0,1fr); }
+}

@@ -51,9 +51,21 @@ def day_count(a, b):
 
 
 def is_perp(graph):
-    require(isinstance(graph,dict) and ("dataset_id" not in graph or graph["dataset_id"]=="btc-5m-noise-v1"),
-            "Choose the hourly BTC spot or BTC 5m perpetual graph.")
-    return "dataset_id" in graph
+    if isinstance(graph, dict) and graph.get("dataset_id") == "btc-5m-noise-v1":
+        return True
+    spot.dataset_id(graph)
+    return False
+
+
+def market_for(client, graph):
+    return client.call("/api/datasets/btc-5m-noise-v1") if is_perp(graph) else spot.market_for(client, graph)
+
+
+def spot_name(graph, market):
+    step = (market or {}).get("step", 3600)
+    timeframe = "five-minute" if step == 300 else "hourly"
+    pair = "BTCUSDT" if spot.dataset_id(graph) is None else (market or {}).get("instrument", graph["dataset_id"])
+    return f"{pair} {timeframe}"
 
 
 def normalized_settings(graph, settings, market):
@@ -146,7 +158,7 @@ def plan_sweep(graph,settings,spec,market=None):
                           "parameters":params,"ordinal":len(proposals)})
     p = len(proposals)
     model = ("BTCUSDT USD-M, 1× long/short; completed five-minute signal enters at next open. Scheduled funding uses a five-minute mark-open proxy before boundary fills. Protective stops use the active level; intrabar exit time is bounded by the candle. No liquidation simulation."
-             if is_perp(graph) else "BTCUSDT hourly cash spot, long or cash; a completed graph label executes at the next open. No funding or liquidation. Optional fixed stop relative to entry; intrabar exit time is bounded by the candle.")
+             if is_perp(graph) else f"{spot_name(graph,market)} cash spot, long or cash; a completed graph label executes at the next open. No funding or liquidation. Optional fixed stop relative to entry; intrabar exit time is bounded by the candle.")
     plan = {"schema_version":1,"spec":spec,"settings":settings,"folds":folds,"confirmation":confirmation,
             "graph_hash_input":ident("graph-definition",graph),"proposals":proposals,"policy":{**POLICY,"execution":model,
             "turnover":"Gross fill notional (quantity × entry price plus quantity × exit price) divided by segment starting equity, in multiples."},
@@ -174,15 +186,25 @@ def current_pins(client,graph,market):
         replay_hash = perp.implementation_hash(spot.__file__,perp.__file__,binary)
         native_hash = file_hash(binary)
     source = market.get("source")
-    return {"dataset_revision":revision,"graph_engine_sha256":h,"replay_sha256":replay_hash,
+    pins = {"dataset_revision":revision,"graph_engine_sha256":h,"replay_sha256":replay_hash,
             "native_book_sha256":native_hash,"sweep_code_sha256":perp.implementation_hash(*deps),
-            "instrument":"BINANCE:USD-M:BTCUSDT" if is_perp(graph) else spot.SPOT,"step_ms":market["step"]*1000,
+            "instrument":"BINANCE:USD-M:BTCUSDT" if is_perp(graph) else spot.instrument_for(graph),"step_ms":market["step"]*1000,
             "market_source":source.get("name") if isinstance(source,dict) else source,
             "market_source_sha256":ident("graph-sweep-source",source)}
+    if not is_perp(graph) and spot.dataset_id(graph) is not None:
+        pins["market"] = spot.market_provenance(market)
+    return pins
+
+
+def pin_graph(client, graph, pins):
+    checked = client.call("/api/validate", {"graph":graph})
+    pins["graph_hash"] = checked["graph_hash"]
+    if "market_bindings" in checked:
+        pins["market_bindings"] = checked["market_bindings"]
 
 
 def prepare_sweep(client,graph,settings,spec):
-    market = client.call("/api/datasets/btc-5m-noise-v1" if is_perp(graph) else "/api/dataset")
+    market = market_for(client,graph)
     plan = plan_sweep(graph,settings,spec,market)
     pins = current_pins(client,graph,market)
     checked_graphs = {}
@@ -195,7 +217,7 @@ def prepare_sweep(client,graph,settings,spec):
         nodes = {s[k] for k in ("signal","exit_signal","initial_stop","trail_stop") if s.get(k) is not None}
         perp.preview_selection(g,checked,nodes)
         p["graph_hash"] = checked["graph_hash"]
-    pins["graph_hash"] = client.call("/api/validate",{"graph":graph})["graph_hash"]
+    pin_graph(client, graph, pins)
     plan["pins"] = pins
     plan.pop("plan_id")
     return {**plan,"plan_id":ident("graph-sweep-plan",plan)}
@@ -203,6 +225,14 @@ def prepare_sweep(client,graph,settings,spec):
 
 class RevisionChanged(ValueError):
     """A changed engine/tape invalidates the plan as a whole."""
+
+
+def verify_trial(result, pins, graph_hash):
+    keys = ("dataset_revision", "engine_sha256", "graph_hash", "instrument", "step_ms")
+    expected = (pins["dataset_revision"], pins["replay_sha256"], graph_hash, pins["instrument"], pins["step_ms"])
+    if (tuple(result[k] for k in keys) != expected or result.get("market") != pins.get("market")
+            or ("market_bindings" in pins and result["graph"].get("market_bindings") != pins["market_bindings"])):
+        raise RevisionChanged("A graph, tape or execution revision changed during replay. Review the search again.")
 
 
 def net_days(result,start,end):
@@ -294,9 +324,7 @@ def run_sweep(client,graph,settings,spec,progress=None,expected_plan=None,on_sel
         days = {}
         try:
             r = replay(client,g,{**s,"start":a,"end":b})
-            if ((r["dataset_revision"],r["engine_sha256"],r["graph_hash"],r["instrument"],r["step_ms"]) !=
-                (pins["dataset_revision"],pins["replay_sha256"],p["graph_hash"],pins["instrument"],pins["step_ms"])):
-                raise RevisionChanged("A graph, tape or execution revision changed during a replay. Revalidate the sweep.")
+            verify_trial(r, pins, p["graph_hash"])
             days = net_days(r,a,b)
             turnover = reconcile(r)
             m = {k:r["summary"][k] for k in ("initial_cash","final_equity","net_return","net_pnl","trade_count",

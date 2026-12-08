@@ -1,4 +1,4 @@
-"""Migrate or inspect the local BTC spot archive. All times are hourly close times in UTC seconds."""
+"""Write and inspect local spot archives with candle closes in UTC seconds."""
 
 import argparse
 from contextlib import contextmanager
@@ -37,16 +37,18 @@ def _arrow():
 
 def _check(market):
     start = market["start"]
+    step = market["step"]
     cols = market["columns"]
     rows = len(cols["close"])
     if (
         type(start) is not int
-        or market["step"] != 3600
-        or start % 3600
+        or type(step) is not int
+        or step not in (300, 3600)
+        or start % step
         or not 1 <= rows <= 1_000_000
     ):
-        raise ValueError("Invalid spot hourly grid")
-    if not -(2**63) <= start <= start + (rows - 1) * 3600 < 2**63:
+        raise ValueError("Invalid spot candle grid")
+    if not -(2**63) <= start <= start + (rows - 1) * step < 2**63:
         raise ValueError("Invalid spot time range")
     for k in FIELDS:
         if len(cols[k]) != rows or any(
@@ -63,8 +65,11 @@ def _check(market):
 
 
 def _checksum(market, revision, source_json):
+    step = market["step"]
+    # Keep the original hour seal so legacy revisions remain readable byte for byte.
+    clock = b"quant-lab-spot-v1\0" if step == 3600 else b"quant-lab-spot-v2\0" + struct.pack("<q", step)
     h = hashlib.sha256(
-        b"quant-lab-spot-v1\0"
+        clock
         + revision.encode("ascii")
         + struct.pack("<q", market["start"])
         + source_json
@@ -99,13 +104,14 @@ def _read_parquet(path):
             raise ValueError("Invalid spot dataset revision")
         source = meta[b"quant_lab.source"]
         start = int(meta[b"quant_lab.start"])
+        step = int(meta.get(b"quant_lab.step", b"3600"))
         table = f.read()
-        if any(t != start + i * 3600 for i, t in enumerate(table["time"].to_pylist())):
-            raise ValueError("Discontinuous hourly Parquet clock")
+        if any(t != start + i * step for i, t in enumerate(table["time"].to_pylist())):
+            raise ValueError("Discontinuous spot Parquet clock")
         market = {
             "source": json.loads(source),
             "start": start,
-            "step": 3600,
+            "step": step,
             "columns": {k: table[k].to_pylist() for k in FIELDS},
         }
         _check(market)
@@ -129,12 +135,15 @@ def _write(path, market, revision):
 
     rows = _check(market)
     source = json.dumps(market.get("source"), separators=(",", ":"), ensure_ascii=False).encode()
+    step = market["step"]
     metadata = {
         b"quant_lab.start": str(market["start"]).encode(),
         b"quant_lab.revision": revision.encode(),
         b"quant_lab.source": source,
         b"quant_lab.sha256": _checksum(market, revision, source).encode(),
     }
+    if step != 3600:
+        metadata[b"quant_lab.step"] = str(step).encode()
     schema = pa.schema(
         [
             pa.field("time", pa.int64(), nullable=False),
@@ -144,7 +153,7 @@ def _write(path, market, revision):
     )
     # Construct Arrow arrays from typed buffers. Pandas and its optional extensions are unnecessary here.
     start = market["start"]
-    arrays = [column(range(start, start + rows * 3600, 3600), "q")]
+    arrays = [column(range(start, start + rows * step, step), "q")]
     arrays.extend(column(market["columns"][k], "d") for k in FIELDS)
     pq.write_table(
         pa.Table.from_arrays(arrays, schema=schema),
@@ -201,6 +210,7 @@ def publish(directory, market, revision, previous, stem="market"):
                 or verified["columns"] != market["columns"]
                 or verified["source"] != market.get("source")
                 or verified["start"] != market["start"]
+                or verified["step"] != market["step"]
             ):
                 raise ValueError("Spot archive round trip failed")
             with tmp.open("r+b") as f:

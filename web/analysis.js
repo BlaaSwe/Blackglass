@@ -64,6 +64,8 @@
   const clip = (x, a, b) => Math.max(a, Math.min(b, x));
   const formatScore = new Intl.NumberFormat("en-US", { maximumSignificantDigits: 6 });
   const formatPrice = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const formatSmallPrice = new Intl.NumberFormat("en-US", {maximumFractionDigits: 8});
+  const priceText = value => (Math.abs(value) < 1 ? formatSmallPrice : formatPrice).format(value);
   const formatVolume = new Intl.NumberFormat("en-US", { maximumFractionDigits: 3 });
   const completeCandle = row => row && Number.isFinite(row.open) && Number.isFinite(row.high) &&
     Number.isFinite(row.low) && Number.isFinite(row.close);
@@ -96,6 +98,9 @@
     if (/binance/i.test(source || "") && /spot/i.test(source)) return "Binance spot BTC";
     return "BTC";
   }
+  const currencyCodes = new Set([...(Intl.supportedValuesOf?.("currency") || ["EUR", "GBP", "JPY", "USD"]),
+    "BTC", "ETH", "USDC", "USDT", "DAI", "FDUSD"]);
+  const timeframe = (step) => step % 3600 === 0 ? step / 3600 + "h" : step % 60 === 0 ? step / 60 + "m" : step + "s";
   const stateEntry = (key) => ({ key: "state." + key, label: words[key], fallback: tones[key] });
   const markEntry = { key: "price.binance-usdm-perp-mark", label: "Perpetual mark", fallback: plot.price };
 
@@ -337,6 +342,7 @@
       archiveId = null,
       datasetEnd = null,
       priceName = "BTC",
+      priceCurrency = "USDT",
       priceKey = "",
       outputKeys = [],
       axisKeys = [],
@@ -371,7 +377,7 @@
     }
     function syncAxisEntries() {
       axes.setSeries(rows.length ? [
-        { key: "market.close", index: -1, label: priceLabel(), unit: "USDT", priceUnit: true,
+        { key: "market.close", index: -1, label: priceLabel(), unit: priceCurrency, priceUnit: true,
           binary: false, defaultVisible: kind !== "signals", visible: priceVisible, tint: paneColor(priceKey, plot.price) },
         ...outputs.map((o, i) => ({ key: axisKeys[i], index: i, label: outputLabel(o, i),
           unit: o.unit, priceUnit: isPrice(o), binary: o.binary, defaultVisible: defaultVisible(o, i),
@@ -578,11 +584,11 @@
     function updateQuote() {
       if (!priceVisible || !rows.length) return;
       const row = rows[cursor];
-      quoteSymbol.textContent = priceName + " · " + (candleStep === 300 ? "5m" : "1h");
+      quoteSymbol.textContent = priceName + " · " + timeframe(candleStep);
       quote.title = timestamp(timeAt(cursor));
       for (const [field, value] of quoteFields) {
-        value.textContent = Number.isFinite(row?.[field])
-          ? (field === "volume" ? formatVolume : formatPrice).format(row[field]) : "—";
+        const format = field === "volume" ? formatVolume.format : priceText;
+        value.textContent = Number.isFinite(row?.[field]) ? format(row[field]) : "—";
       }
       quote.style.setProperty("--quote-ink", completeCandle(row)
         ? candleColor(row.close >= row.open) : plot.muted);
@@ -594,7 +600,7 @@
       drawGuides();
       picked.textContent = timestamp(timeAt(cursor));
       priceValue.textContent = Number.isFinite(prices[cursor])
-        ? priceName + " close  " + formatPrice.format(prices[cursor]) + " USDT"
+        ? priceName + " close  " + priceText(prices[cursor]) + " " + priceCurrency
         : priceName + " close unavailable";
       if (priceVisible) priceValue.prepend(dot(paneColor(priceKey, plot.price)));
       readings.replaceChildren();
@@ -608,12 +614,12 @@
         const value = el(
           "b",
           "qa-figure",
-          known ? (isPrice(o) ? formatPrice : formatScore).format(o.scores[cursor]) : "—",
+          known ? (isPrice(o) ? priceText(o.scores[cursor]) : formatScore.format(o.scores[cursor])) : "—",
         );
         const label = el(
           "span",
           "qa-tag " + (isPrice(o) && known ? "qa-price" : "qa-" + state),
-          isPrice(o) && known ? "USDT" : words[state],
+          isPrice(o) && known ? o.unit : words[state],
         );
         if (state !== "price") label.style.setProperty("--tone", paneColor("state." + state, tones[state]));
         label.title =
@@ -867,7 +873,6 @@
         ctx.lineTo(edge(layer.stopAt + 1), py);
         ctx.stroke();
         ctx.restore();
-        const priceText = formatPrice.format(value);
         const w = axisWidth - 1;
         const badgeX = leftAxis ? edgeX - w : edgeX;
         ctx.fillStyle = plot.inset;
@@ -876,7 +881,7 @@
         ctx.fillRect(edgeX - (leftAxis ? 2 : 0), py - 8, 2, 16);
         ctx.font = "600 11px Consolas, monospace";
         ctx.textAlign = leftAxis ? "right" : "left";
-        ctx.fillText(priceText, edgeX + (leftAxis ? -5 : 5), py + 4, Math.max(1,w - 7));
+        ctx.fillText(priceText(value), edgeX + (leftAxis ? -5 : 5), py + 4, Math.max(1,w - 7));
       }
       function ribbon(o, y) {
         const pixels = Math.max(1, Math.floor(plotWidth)),
@@ -908,11 +913,11 @@
         }
       }
       function layer({index, side}) {
-        if (index === -1) return {index, side, price: true, unit: "USDT", candles: priceStyle === "candles",
+        if (index === -1) return {index, side, price: true, unit: priceCurrency, candles: priceStyle === "candles",
           name: priceName + (priceStyle === "candles" ? " candles" : " close"),
           tint: paneColor(priceKey, plot.price), source: prices, stopAt: last};
         const output = outputs[index];
-        return {index, side, price: isPrice(output), unit: isPrice(output) ? "USDT" : output.unit,
+        return {index, side, price: isPrice(output), unit: output.unit,
           binary: output.binary, name: output.name || output.node,
           tint: color(index), source: output.scores, stopAt: replay ? Math.min(last, asOf - output.availability) : last};
       }
@@ -1070,7 +1075,8 @@
     function setResult(data) {
       if (disposed) return;
       hideGuides();
-      candleStep = data?.window?.step ?? 3600;
+      const dataset = data?.dataset;
+      candleStep = data?.window?.step ?? dataset?.step ?? 3600;
       const isRemote = typeof data?.readWindow === "function";
       const newRows = isRemote ? new Array(data.row_count) : Array.isArray(data?.rows) ? data.rows : [];
       const newId = data?.id ?? null;
@@ -1093,8 +1099,15 @@
       remote = isRemote ? data : null;
       windowStatus.textContent = ""; download.disabled = false;
       const knownMarket = data?.dataset_revision && data.dataset_revision === market?.revision;
-      priceName = ["btc-5m-noise-v1","btc-5m-clock-v1"].includes(data?.graph?.dataset_id) ? "BTCUSDT perp" : marketName(knownMarket ? market.source : null);
-      const instrument = priceName === "Binance spot BTC" ? "binance-spot-btcusdt" :
+      const datasetId = dataset?.id || data?.graph?.dataset_id;
+      const legacy5m = ["btc-5m-noise-v1", "btc-5m-clock-v1"].includes(datasetId);
+      const historicalReference = datasetId === "btc-1h-hawkes-github-v1";
+      const registered = dataset?.instrument && datasetId !== "btc-spot-1h" && !legacy5m && !historicalReference;
+      priceName = legacy5m ? "BTCUSDT perp" : historicalReference ? "BTCUSDT reference" :
+        registered ? dataset.instrument + (dataset.market_type === "spot" ? " spot" : "") :
+        marketName(knownMarket ? market.source : null);
+      priceCurrency = dataset?.quote_currency || "USDT";
+      const instrument = registered ? "market." + datasetId : priceName === "Binance spot BTC" ? "binance-spot-btcusdt" :
         priceName === "Synthetic BTC" ? "synthetic-btc" : "revision." + (data?.dataset_revision || "unknown");
       priceKey = "price." + instrument;
       rows = newRows;
@@ -1103,11 +1116,13 @@
       outputs = Array.isArray(data?.outputs)
         ? data.outputs.map((o, i) => {
             const spec = data.graph?.outputs?.[i];
-            const unit = String(spec?.unit || o.unit || "").trim();
-            const type = unit.toLowerCase();
+            const declared = String(spec?.unit || o.unit || "").trim();
+            const code = declared.toUpperCase();
+            const unit = code === "PRICE" ? priceCurrency : code;
+            const priceUnit = unit === priceCurrency || currencyCodes.has(unit) || data.market_quotes?.includes(unit);
             const availability = o.decision_lookahead ?? o.lookahead;
-            return { ...o, unit, availability, role: spec?.role, graphColor: QuantOutputStyle.color(spec),
-              priceUnit: type === "usdt" || type === "price", binary: type === "binary" };
+            return { ...o, unit: priceUnit ? unit : declared, availability, role: spec?.role, graphColor: QuantOutputStyle.color(spec),
+              priceUnit, binary: code === "BINARY" };
           })
         : [];
       prices = remote ? [] : rows.map(r => r.close);

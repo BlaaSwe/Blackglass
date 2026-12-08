@@ -25,6 +25,19 @@ pub struct Tape {
     pub bars: Vec<Bar>,
     pub funding: Vec<Funding>,
 }
+
+impl Tape {
+    pub(super) fn is_cash_spot(&self) -> bool {
+        self.instrument == "BINANCE:SPOT:BTCUSDT"
+            || self.instrument.strip_prefix("LOCAL:SPOT:").is_some_and(|id| {
+                (1..=48).contains(&id.len())
+                    && id.bytes().enumerate().all(|(i, b)| {
+                        b.is_ascii_lowercase() || b.is_ascii_digit() || (i > 0 && matches!(b, b'-' | b'_'))
+                    })
+                    && !matches!(id, "btc-spot-1h" | "btc-5m-noise-v1" | "btc-5m-clock-v1" | "btc-1h-hawkes-github-v1")
+            })
+    }
+}
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Profile {
@@ -73,7 +86,7 @@ fn valid_ohlc(p: [f64; 4]) -> bool {
     p.into_iter().all(positive) && p[2] <= p[0].min(p[3]) && p[1] >= p[0].max(p[3])
 }
 pub(super) fn validate(t: &Tape, p: &Profile, d: &[Decision]) -> Result<(), String> {
-    let spot = t.instrument == "BINANCE:SPOT:BTCUSDT";
+    let spot = t.is_cash_spot();
     if spot && (!t.funding.is_empty() || d.iter().any(|x| x.side < 0)
         || p.leverage != 1. || p.maintenance_margin_rate != 0. || p.maintenance_amount != 0.
         || p.liquidation_fee_bps != 0.)
@@ -106,7 +119,7 @@ pub(super) fn validate(t: &Tape, p: &Profile, d: &[Decision]) -> Result<(), Stri
     {
         return Err("Unsupported funding_mark_policy or end_policy.".into());
     }
-    if t.step_ms != 3_600_000
+    if !(t.step_ms == 3_600_000 || spot && t.step_ms == 300_000)
         || (!spot && t.instrument != "BINANCE:USD-M:BTCUSDT")
         || t.start_ms.rem_euclid(t.step_ms) != 0
         || t.bars.is_empty()
@@ -506,7 +519,7 @@ fn protect(
 
 pub fn simulate(tape: &Tape, profile: &Profile, decisions: &[Decision]) -> Result<Value, String> {
     validate(tape, profile, decisions)?;
-    let cash_spot = tape.instrument == "BINANCE:SPOT:BTCUSDT";
+    let cash_spot = tape.is_cash_spot();
     let mut book = Book::new(profile, cash_spot);
     let mut di = 0;
     let mut fi = 0;
@@ -766,6 +779,24 @@ mod tests {
         t.funding.clear();
         t.bars[1].mark = [105.; 4];
         assert!(simulate(&t, &p, &decisions).is_err());
+    }
+    #[test]
+    fn registered_hourly_spot_uses_the_same_unlevered_book() {
+        let mut t = tape(&[100., 100., 120.]);
+        let p = Profile { maintenance_margin_rate: 0., ..profile() };
+        let decisions = [decision(0, 1), decision(1, 0)];
+        t.instrument = "BINANCE:SPOT:BTCUSDT".into();
+        let reference = simulate(&t, &p, &decisions).unwrap();
+        t.instrument = "LOCAL:SPOT:eth-eur".into();
+        let registered = simulate(&t, &p, &decisions).unwrap();
+        assert_eq!(registered["instrument"], "LOCAL:SPOT:eth-eur");
+        assert_eq!(registered["summary"], reference["summary"]);
+        assert_eq!(registered["fills"], reference["fills"]);
+        assert!(simulate(&t, &p, &[decision(0, -1)]).is_err());
+        for id in ["BTCUSDT", "", "../eth-eur", "btc-5m-noise-v1"] {
+            t.instrument = format!("LOCAL:SPOT:{id}");
+            assert!(simulate(&t, &p, &decisions).is_err());
+        }
     }
     #[test]
     fn one_x_matches_spot_units_and_fully_invested_cash_after_round_trip_fees() {

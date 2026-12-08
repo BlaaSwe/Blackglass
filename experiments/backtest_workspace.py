@@ -93,22 +93,25 @@ def settlements(first, end):
     return funding_schedule(candles(marks), rates)
 
 
-def preview_selection(graph, checked, needed):
+def preview_selection(graph, checked, needed, quote="USDT"):
     descriptors = {row["node"]: row for row in checked["outputs"]}
     if needed - descriptors.keys():
         raise ValueError("Selected output is missing from this graph.")
     for node in needed:
         if not available_at_close(descriptors[node]):
             raise ValueError(f"Output {node} needs future candles at decision time. Choose a causal signal or stop.")
-    price = [o for o in graph["outputs"] if o.get("unit") == "USDT"
+    price = [o for o in graph["outputs"] if o.get("unit") == quote
              and available_at_close(descriptors[o["node"]])][:4]
     shown = needed | {o["node"] for o in price}
     return {**graph, "outputs":[o for o in graph["outputs"] if o["node"] in shown]}, price
 
 
 def verify_graph(client, graph, checked, preview):
-    pins = preview["graph"].get("custom_nodes")
-    portable = {**graph, "custom_nodes":pins} if pins is not None else graph
+    used = preview["graph"]
+    for key in ("market_bindings", "market_window"):
+        if key in checked and checked[key] != used.get(key):
+            raise ValueError("A pinned market changed during the backtest. Run it again.")
+    portable = {**graph, **{key:used[key] for key in ("custom_nodes", "market_bindings", "market_window") if key in used}}
     full_hash = (client.call("/api/validate", {"graph":portable})["graph_hash"]
                  if portable != graph else checked["graph_hash"])
     if full_hash != checked["graph_hash"]:

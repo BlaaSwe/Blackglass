@@ -2,7 +2,7 @@
   "use strict";
 
   const PRICE = "price";
-  const automatic = (entry) => entry.index === -1 || entry.priceUnit ? PRICE : "series:" + entry.key;
+  const currencyPlot = (unit) => "currency:" + unit;
   const sideOf = (value) => value === "right" ? "right" : "left";
   let editorCount = 0;
 
@@ -12,6 +12,13 @@
     let assignments = new Map();
     let rows = new Map();
     let rowSignature = "";
+    let market = null;
+
+    function automatic(entry) {
+      if (entry.index === -1) return PRICE;
+      if (!entry.priceUnit) return "series:" + entry.key;
+      return entry.unit === market?.unit ? PRICE : currencyPlot(entry.unit);
+    }
 
     function element(tag, text, className) {
       const el = document.createElement(tag);
@@ -68,7 +75,9 @@
     // A series may use another series' plot even if that owner is hidden.
     // Keep saved assignments for temporarily absent sources, but draw only available plots.
     function availablePlots() {
-      return new Map([[PRICE, "BTC price"],
+      return new Map([[PRICE, market?.label || "Primary price"],
+        ...entries.filter(entry => entry.index !== -1 && entry.priceUnit && entry.unit !== market?.unit)
+          .map(entry => [currencyPlot(entry.unit), entry.unit + " price"]),
         ...entries.filter((entry) => entry.index !== -1).map((entry) => ["series:" + entry.key, entry.label]),
         ...plots.map(({id, name}) => [id, name])]);
     }
@@ -238,6 +247,7 @@
 
     function setSeries(next) {
       entries = next;
+      market = entries.find(entry => entry.index === -1);
       refresh();
     }
     function setSettings(settings) {
@@ -254,7 +264,7 @@
       if (layout?.assignments && typeof layout.assignments === "object" && !Array.isArray(layout.assignments)) {
         for (const [key, value] of Object.entries(layout.assignments)) {
           const plot = value?.plot;
-          if (typeof plot === "string" && (plot === PRICE || plot.startsWith("series:") || ids.has(plot)))
+          if (typeof plot === "string" && (plot === PRICE || plot.startsWith("series:") || plot.startsWith("currency:") || ids.has(plot)))
             assignments.set(key, {plot, side: sideOf(value.side)});
         }
       }

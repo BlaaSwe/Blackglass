@@ -15,16 +15,17 @@ ROOT = Path(__file__).resolve().parents[1]
 VERSION = "0.1.0-rc6"
 PREFIX = f"blackglass-{VERSION}"
 PRODUCT = {
-    "": """.gitignore .gitattributes Cargo.toml Cargo.lock LICENSE THIRD_PARTY_NOTICES.md requirements.txt open_lab.ps1
-           serve.py demo_data.py market_archive.py refresh_data.py parquet_storage.py quant.py
+    "": """.gitignore .gitattributes .python-version Cargo.toml Cargo.lock LICENSE THIRD_PARTY_NOTICES.md
+           pyproject.toml uv.lock requirements.txt open_lab.ps1
+           serve.py demo_data.py market_archive.py market_import.py refresh_data.py parquet_storage.py quant.py
            check_mcp.py mcp_server.py mcp_studies.py""",
     ".github/workflows": "ci.yml",
     "packaging": "README.md build_release.py smoke.py demo-study.json chart-workspace.png",
     "examples": "README.md regime-target-study.json",
-    "src": """main.rs engine.rs experiments.rs backtest_sweeps.rs formula.rs lib.rs market.rs nodes.rs perp_parquet.rs
+    "src": """main.rs auto_refresh.rs engine.rs experiments.rs backtest_sweeps.rs formula.rs lib.rs market.rs nodes.rs perp_parquet.rs
               recordings.rs replay.rs replay_cli.rs replay_fills.rs spot_tape.rs store.rs strategy.rs vmd.rs""",
     "web": """analysis.css analysis.js app.js backtest.js backtest-sweep.js backtest.css backtest-chart.js backtest-chart.css chart-axes.js compare.css compare.js graph.css graph.js
-              index.html lab.css layout.css layout.js legacy.js openapi.json pane-grid.css pane-grid.js
+              index.html lab.css layout.css layout.js legacy.js markets.js openapi.json pane-grid.css pane-grid.js
               explore.css explore.js share-bundle.js share-ui.js share.css output-lab.css output-lab.js output-recipes.js output-style.js
               preview.js studies.css studies.js study-form.js study-results.css study-results.js
               templates.json workbench.css workshop.css workshop.js workspace-charts.js""",
@@ -34,7 +35,7 @@ PRODUCT = {
               web_bridge.py intraday_market.py intraday_replay.py pin_intraday.py intraday_noise_sources.json
               fetch_intraday_clock.py intraday_clock_market.py BACKTEST-SWEEPS.md test_backtest_workspace.py
               test_backtest_sweep.py test_backtest_search.py test_backtest_spot_exit.py test_perp_graph_controls.py
-              test_optimizer_proposals.py test_optimizer_search.py""",
+              test_optimizer_proposals.py test_optimizer_search.py test_backtest_registered_spot.py""",
     "replay": "compare.py",
     "replay/quotes": "__init__.py build.py test_quotes.py README.md",
     "replay/profiles": "one.json three.json",
@@ -43,7 +44,7 @@ PRODUCT = {
     "tests": """preview.test.js share-bundle.test.js output-recipes.test.js test_interfaces.py
                 test_node_order_browser.py test_starter_examples.py test_workshop_browser.py test_terminal_workspace.py
                 test_output_lab_browser.py test_output_roles_browser.py test_explore_browser.py test_private_sharing.py
-                test_research_api.py""",
+                test_research_api.py test_market_import.py test_multi_market_browser.py""",
     "strategy_nodes": "install_hawkes.py hawkes_reference.py VMDPY_LICENSE.txt VOLATILITY_HAWKES_LICENSE.txt",
 }
 
@@ -78,7 +79,7 @@ def cargo(env):
 
 def windows_files():
     sys.path.insert(0, str(ROOT))
-    from demo_data import FILES, bootstrap
+    from demo_data import DEMO_MARKET_FILES, FILES, bootstrap
 
     if os.name != "nt":
         raise SystemExit("Build the Windows package on x64 Windows with the MSVC Rust toolchain.")
@@ -119,7 +120,7 @@ def windows_files():
         files["licenses/rust/" + path.relative_to(docs).as_posix()] = path.read_bytes()
     with tempfile.TemporaryDirectory() as work:
         bootstrap(Path(work))
-        for name in FILES:
+        for name in (*FILES, *DEMO_MARKET_FILES):
             files[name] = (Path(work) / name).read_bytes()
     return files
 

@@ -129,12 +129,14 @@ def launch(client, home, research, request, plan, acknowledge, retry=False):
             return
         if not folder.exists():
             settings = plan["settings"]
-            instrument = "BINANCE:USD-M:BTCUSDT" if request["graph"].get("dataset_id") else "BINANCE:SPOT:BTCUSDT"
+            instrument = plan["pins"]["instrument"]
             previous = exposure(home,research,key,instrument,settings["start"],settings["end"])
             state = {"schema_version":1,"id":key,"plan_id":plan_id,"name":request["graph"]["name"],
                      "instrument":instrument,"start":settings["start"],"end":settings["end"],
                      "counts":plan["counts"],"attempt":0,"created_at":time.time(),"state":"interrupted",
                      "exposure":previous}
+            if "market" in plan["pins"]:
+                state["market"] = plan["pins"]["market"]
             if plan.get("search", {}).get("version") == 2:
                 state["search"] = {field:plan["search"][field] for field in ("method","training")}
             with tempfile.TemporaryDirectory(dir=base,prefix=".staging-") as temp:
@@ -245,7 +247,7 @@ def report_bytes(folder):
 
 def chart(client, home, folder, trial_id):
     from backtest_store import publish, reopen
-    from backtest_sweep import edited, trace_digest
+    from backtest_sweep import edited, is_perp, trace_digest, verify_trial
     from spec import decode
 
     report = decode(report_bytes(folder))
@@ -272,14 +274,13 @@ def chart(client, home, folder, trial_id):
             if proposal is None:
                 raise Conflict("The selected trial is missing its recorded configuration.")
             graph, settings = edited(request["graph"],plan["settings"],proposal["parameters"])
-            if "dataset_id" in graph:
+            if is_perp(graph):
                 from backtest_workspace import run_backtest
             else:
                 from backtest_spot import run_backtest
             result = run_backtest(client,graph,{**settings,"start":row["start"],"end":row["end"]})
-            pins = plan["pins"]
-            if (result["dataset_revision"] != pins["dataset_revision"] or result["graph_hash"] != proposal["graph_hash"]
-                    or result["engine_sha256"] != pins["replay_sha256"] or trace_digest(result) != row["evidence_sha256"]
+            verify_trial(result, plan["pins"], proposal["graph_hash"])
+            if (trace_digest(result) != row["evidence_sha256"]
                     or result.get("native_ledger_sha256") != row.get("native_ledger_sha256")):
                 raise Conflict("Replay does not match the recorded trial. No chart was published.")
             result["sweep_trial"] = receipt

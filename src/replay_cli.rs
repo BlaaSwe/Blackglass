@@ -1,4 +1,4 @@
-//! Offline replay of signed graph decisions on a pinned BTCUSDT futures tape.
+//! Offline replay of signed graph decisions on a pinned perpetual or cash-spot tape.
 mod replay;
 mod perp_parquet;
 mod replay_fills;
@@ -24,12 +24,13 @@ quant-replay --strategy batch --data TAPE.json --cases CASES.json [--detail summ
 quant-replay --strategy compare-fills --cases LEDGER_LEGS_AND_QUOTES.json [--output COMPARISON.json]
 
 Graph mode requires an exported Quant Lab graph and a declared side output (+1, 0, -1).
-Inputs are completed USD-M traded candles. Future-dependent features are rejected.
+Inputs are completed USD-M or cash-spot candles. Future-dependent features are rejected.
 Features exports all declared numeric outputs at the hourly close. Orders reads decisions
 with source_open_ms, decision_ms, feature_max_available_ms, side, and a document-wide latency_ms.
 The first eligible open follows N observed hourly closes (default 1). The earliest
 observed open at or after decision plus latency may fill, after same-clock settlement.
-All --data inputs accept Quant Lab perpetual Parquet or legacy JSON.
+All --data inputs accept perpetual Parquet or JSON. Cash-spot JSON from the lab uses
+the pinned primary market only. Multi-market graph decisions must come from the lab.
 The market_sha256 in native provenance identifies the supplied file's exact bytes.
 Compare-fills prices decision-driven legs from a verified next-open ledger against archived
 top-of-book updates for the same instrument. It preserves those quantities and does not compute
@@ -73,12 +74,20 @@ fn arguments() -> Result<HashMap<String, String>, String> {
 }
 
 fn evaluate_features(graph: &Value, tape: &Tape) -> Result<engine::Evaluation, String> {
+    if let Some(id) = tape.instrument.strip_prefix("LOCAL:SPOT:") {
+        if graph["dataset_id"].as_str() != Some(id) {
+            return Err("The graph and registered cash-spot tape must use the same dataset ID.".into());
+        }
+    }
     let definitions = match graph.get("custom_nodes") {
         None => HashMap::new(),
         Some(value) => serde_json::from_value(value.clone())
             .map_err(|e| format!("Invalid custom_nodes: {e}"))?,
     };
     let expanded = formula::expand(graph, &definitions)?;
+    if expanded["nodes"].as_array().into_iter().flatten().any(|node| node["op"] == "market_source") {
+        return Err("Generate multi-market graph decisions in the lab before offline replay.".into());
+    }
     let mut columns = HashMap::new();
     for (i, field) in ["open", "high", "low", "close", "volume"]
         .iter()
@@ -212,7 +221,7 @@ fn map_orders(tape: &Tape, document: &Orders, warmup: usize) -> Result<MappedOrd
     };
     let first_source = tape.bars[warmup - 1].open_ms;
     for (i, s) in document.decisions.iter().enumerate() {
-        if !(-1..=1).contains(&s.side) || (tape.instrument == "BINANCE:SPOT:BTCUSDT" && s.side < 0) {
+        if !(-1..=1).contains(&s.side) || (tape.is_cash_spot() && s.side < 0) {
             return Err(format!("Invalid signed side at decision {i}."));
         }
         if !(tape.start_ms..tape.end_ms).contains(&s.source_open_ms)
@@ -413,7 +422,7 @@ fn batch_case(tape: &Tape, case: BatchCase, warmup: usize, full: bool) -> Result
 
 fn validate_market(tape: &Tape) -> Result<(), String> {
     let mut profile = Profile::default();
-    if tape.instrument == "BINANCE:SPOT:BTCUSDT" {
+    if tape.is_cash_spot() {
         profile.maintenance_margin_rate = 0.;
     }
     replay::validate(tape, &profile, &[])

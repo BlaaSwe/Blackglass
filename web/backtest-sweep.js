@@ -239,7 +239,7 @@
           if(stop && stop.key!==defaultKey)axisRow(stop.key,defaultKey==="node.er_threshold.value"?"0.7, 0.85, 1, 1.15, 1.3":null);
         }
         const content=form.querySelector(".wf-base div");content.replaceChildren();
-        facts(content,[["Signal",settings.signal],["Session",settings.session],["Direction",settings.side],["Starting cash",display(settings.initial_cash)+" USDT"],
+        facts(content,[["Signal",settings.signal],["Session",settings.session],["Direction",settings.side],["Starting cash",display(settings.initial_cash)+" "+ctx.quoteCurrency],
           ["Fee per fill",settings.fee_bps+" bps"],["Slippage per fill",settings.slippage_bps+" bps"]]);
         note(content,"Edit fixed settings in Single run.");
       } else choices=[];
@@ -359,7 +359,7 @@
       frozen.replaceChildren();
       frozen.append(el("h3",job.name || "Parameter search"));
       facts(frozen,[["Study",titleId(job.id)],["Plan",titleId(job.plan_id)],["State",statusLabel(job.state)],
-        ["Attempt",job.attempt],["Market",report?.instrument || report?.provenance?.instrument],
+        ["Attempt",job.attempt],["Market",report?.provenance?.market?.display_instrument || p?.pins?.market?.display_instrument || report?.instrument || report?.provenance?.instrument],
         ["Feed",report?.provenance?.market_source || p?.pins?.market_source],
         ["Dataset revision",report?.provenance?.dataset_revision?titleId(report.provenance.dataset_revision):null]]);
       const x=job.exposure;
@@ -396,7 +396,7 @@
       };
       frozen.append(candidates);
       frozen.append(el("h3","Execution and coverage"));
-      facts(frozen,[["Development start",p.settings.start],["End (exclusive)",p.settings.end],["Signal",p.settings.signal],["Initial cash",display(p.settings.initial_cash)+" USDT"],
+      facts(frozen,[["Development start",p.settings.start],["End (exclusive)",p.settings.end],["Signal",p.settings.signal],["Initial cash",display(p.settings.initial_cash)+" "+(p.pins?.market?.quote_currency || "USDT")],
         ["Fee / slippage",p.settings.fee_bps+" / "+p.settings.slippage_bps+" bps per fill"],["Embargo",p.spec.embargo_days+" days"],["Maximum replays",p.counts.replays]]);
       note(frozen,p.period_role || "Walk-forward development on previously accessible history.");
       if(report){
@@ -566,7 +566,8 @@
         }
         body.append(nav);
       }
-      table(body,"Every attempted backtest, including failed trials",["Chart","Period","Stage","ID","State","Net return","Drawdown","Long / short","Long net USDT","Short net USDT","Turnover ×","Fees USDT","Slippage USDT","Funding USDT","Missing signal bars","Trial"],
+      const quote=p.pins?.market?.quote_currency || "USDT";
+      table(body,"Every attempted backtest, including failed trials",["Chart","Period","Stage","ID","State","Net return","Drawdown","Long / short","Long net "+quote,"Short net "+quote,"Turnover ×","Fees "+quote,"Slippage "+quote,"Funding "+quote,"Missing signal bars","Trial"],
         rows.slice(start,end).map(t=>{
           const f=folds.find(f=>f.fold_id===t.fold_id),m=t.metrics || {};
           let chart="—";

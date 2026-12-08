@@ -34,7 +34,7 @@
     }
   }
   const KEY = "btc-quant-lab.workspace.v1";
-  const compactPreview = createMarketPreview(request, () => dataset);
+  const compactPreview = createMarketPreview(request, id => markets.find(m => m.id === id) || dataset);
   let previewQueue = Promise.resolve();
   function api(path, body, method, signal) {
     if (body && !method && (path === "/api/preview" || path === "/api/nodes/test")) {
@@ -52,6 +52,7 @@
     editor,
     charts,
     dataset,
+    markets = [],
     catalog,
     templates,
     experiments = [],
@@ -64,7 +65,6 @@
     deferredPreview = false,
     waiting = false,
     refreshing = false,
-    interval,
     sweepActive = false,
     stopSweep = false;
   let deferredSpotStartup = false,
@@ -75,6 +75,7 @@
     workshop,
     sharing,
     outputLab,
+    marketWorkspace,
     backtester,
     studioLayout,
     replayLayout,
@@ -99,10 +100,18 @@
     const embedded = Object.entries(value?.custom_nodes || {}).filter(
       ([op]) => !catalogBase.some((c) => c.op === op),
     );
-    const sig = JSON.stringify(embedded);
+    const step = graphMarket(value)?.step;
+    const choices = (marketWorkspace?.available(value) ?? markets)
+      .filter(m => m.step === step && m.market_type === "spot")
+      .map(m => ({value:m.id, label:QuantMarkets.label(m)}));
+    const sig = JSON.stringify([embedded, choices]);
     if (!force && sig === pinnedCatalogSignature) return;
     pinnedCatalogSignature = sig;
-    catalog = [...catalogBase, ...embedded.map(([op, def]) => definitionSpec(op, def))];
+    const base = catalogBase.map(spec => spec.op !== "market_source" ? spec : {
+      ...spec, params: spec.params.map(param => param.key !== "dataset_id" || !choices.length
+        ? param : {...param, choices, default:choices.some(c => c.value === param.default) ? param.default : choices[0].value}),
+    });
+    catalog = [...base, ...embedded.map(([op, def]) => definitionSpec(op, def))];
     editor?.setCatalog(catalog);
   }
   function pinDefinitions(value) {
@@ -241,6 +250,7 @@
     dirty = true;
     pinned = null;
     editor.setGraph(graph);
+    windowInfo();
     pickList();
     persist();
     undoTools();
@@ -273,7 +283,6 @@
           range: $("range").value,
           start: $("start").value,
           end: $("end").value,
-          auto: $("autoRefresh").value,
           split: studioLayout?.has("chart") ?? true,
         }),
       );
@@ -293,7 +302,7 @@
         : "Draft";
   }
   function snapshot() {
-    const market = graph?.dataset_id ? graph.market_window : dataset;
+    const market = graphMarket();
     const days = $("range").value;
     let start, end;
     if (days === "custom") {
@@ -311,6 +320,18 @@
     return { start, end };
   }
   function windowInfo() {
+    const info = graphMarket();
+    const row = markets.find(m => m.id === (graph?.dataset_id ?? QuantMarkets.defaultId));
+    $("openMarkets").textContent = row
+      ? "Market · " + row.instrument + (row.step === 3600 ? "" : " · " + QuantMarkets.interval(row))
+      : "Graph market";
+    $("openMarkets").title = row ? QuantMarkets.label(row) : "Choose the graph market";
+    if (info) {
+      for (const id of ["start", "end"]) {
+        $(id).min = date(info.start);
+        $(id).max = date(info.end);
+      }
+    }
     $("dates").hidden = $("range").value !== "custom";
     try {
       const w = snapshot();
@@ -319,10 +340,90 @@
       $("windowText").textContent = "";
     }
   }
+  function graphMarket(value = graph) {
+    if (!value?.dataset_id || value.dataset_id === QuantMarkets.defaultId && !value.market_window) return dataset;
+    return value.market_window || markets.find(m => m.id === value.dataset_id);
+  }
   function withArchiveEnd(result) {
-    if (result.dataset_end == null && result.dataset_revision === dataset.revision)
-      return { ...result, dataset_end: dataset.end };
-    return result;
+    const id = result.graph?.dataset_id ?? QuantMarkets.defaultId;
+    const row = markets.find(m => m.id === id && (id === QuantMarkets.defaultId || m.revision === result.dataset_revision));
+    const market_quotes = [...new Set(Object.keys(result.graph?.market_bindings || {})
+      .map(source => markets.find(m => m.id === source)?.quote_currency).filter(Boolean))];
+    return {...result, dataset:result.dataset ?? row, market_quotes,
+      dataset_end:result.dataset_end ?? (result.dataset_revision === dataset.revision ? dataset.end : row?.end)};
+  }
+  async function refreshMarkets() {
+    const data = await api("/api/datasets").catch(error => {
+      if (error.status !== 404) throw error;
+      return {datasets:[]};
+    });
+    const fallback = {id:QuantMarkets.defaultId, instrument:"BTC/USDT", venue:"Binance",
+      base_currency:"BTC", quote_currency:"USDT", market_type:"spot", ...dataset};
+    const next = data.datasets.some(m => m.id === fallback.id) ? data.datasets : [fallback, ...data.datasets];
+    if (JSON.stringify(markets) === JSON.stringify(next)) return;
+    markets = next;
+    applyCatalog(graph, true);
+    if (graph) windowInfo();
+  }
+  function pinMarketInputs(value) {
+    const pins = {};
+    for (const node of value.nodes) {
+      if (node.op !== "market_source") continue;
+      const id = node.params?.dataset_id ?? QuantMarkets.defaultId;
+      if (!/^[a-z0-9][a-z0-9_-]{0,47}$/.test(id)) continue;
+      const revision = Object.hasOwn(value.market_bindings || {}, id)
+        ? value.market_bindings[id] : markets.find(m => m.id === id)?.revision;
+      if (revision) Object.defineProperty(pins, id, {value:revision, enumerable:true, configurable:true});
+    }
+    if (Object.keys(pins).length) value.market_bindings = pins;
+    else delete value.market_bindings;
+    return value;
+  }
+  function usePrimaryMarket(market) {
+    if (!market) return;
+    const value = clone(graph), {id,start,end,step,revision} = market;
+    if (value.nodes.some(n => n.op === "market_source" &&
+        markets.find(m => m.id === (n.params?.dataset_id ?? QuantMarkets.defaultId))?.step !== step))
+      throw Error("Remove or replace market inputs with a different timeframe before changing the primary tape.");
+    if (id === QuantMarkets.defaultId) {
+      delete value.dataset_id;
+      delete value.market_window;
+    } else {
+      value.dataset_id = id;
+      value.market_window = {start,end,step,revision};
+    }
+    $("range").value = "14";
+    $("start").value = date(Math.max(start, end - 13 * 86400));
+    $("end").value = date(end);
+    edit(value);
+    editor.setGraph(graph);
+    activate("studio");
+  }
+  function addMarketSeries(market, field) {
+    if (!market || graphMarket()?.step !== market.step || market.market_type !== "spot")
+      throw Error("Choose a spot tape with the same timeframe as the primary market.");
+    const value = clone(graph), id = market.id;
+    if (Object.hasOwn(value.market_bindings || {}, id) && value.market_bindings[id] !== market.revision)
+      throw Error("This graph pins a different revision of " + market.instrument + ".");
+    let node = value.nodes.find(n => n.op === "market_source" && n.params?.dataset_id === id && n.params?.field === field);
+    const name = market.instrument + " " + field;
+    if (!node) {
+      const base = (id.replaceAll("-", "_").slice(0,30) + "_" + field).replace(/^[0-9]/, "m$&");
+      let key = base, version = 2;
+      while (value.nodes.some(n => n.id === key)) key = base + "_" + version++;
+      node = {id:key, name, op:"market_source", params:{dataset_id:id, field}, inputs:[],
+        x:Math.min(0,...value.nodes.map(n => Number(n.x) || 0)),
+        y:value.nodes.length ? Math.max(...value.nodes.map(n => Number(n.y) || 0)) + 130 : 0};
+      value.nodes.push(node);
+    }
+    if (value.outputs.some(o => o.node === node.id)) throw Error(name + " is already plotted.");
+    value.outputs.push({node:node.id,name,unit:field === "volume" ? "volume" : market.quote_currency,role:"indicator"});
+    if (value.nodes.length > 96 || value.outputs.length > 32)
+      throw Error("The graph limit is 96 nodes and 32 outputs.");
+    edit(value);
+    editor.setGraph(graph);
+    editor.fit();
+    activate("studio");
   }
   function showResult(result) {
     if (!result || tab !== "results") return;
@@ -371,10 +472,10 @@
       state("Computing preview…");
       const result = await api("/api/preview", { graph, ...window });
       if (ticket !== generation) return;
-      lastPreview = result;
+      lastPreview = withArchiveEnd(result);
       state("Preview ready · " + result.elapsed_ms + " ms", false, result);
-      if (tab === "studio") updateStudioCharts(result);
-      if (!pinned) showResult(result);
+      if (tab === "studio") updateStudioCharts(lastPreview);
+      if (!pinned) showResult(lastPreview);
     } catch (error) {
       if (ticket === generation) {
         state(error.message, true);
@@ -441,6 +542,7 @@
     future.length = 0;
     undoTools();
     editor.setGraph(graph);
+    windowInfo();
     editor.fit();
     pickList();
     persist();
@@ -452,10 +554,11 @@
     if (past.length > 64) past.shift();
     future.length = 0;
     undoTools();
-    graph = pinDefinitions(value);
+    graph = pinMarketInputs(pinDefinitions(value));
     applyCatalog(graph);
     dirty = true;
     pinned = null;
+    windowInfo();
     pickList();
     persist();
     schedule();
@@ -543,6 +646,7 @@
     if (next === "studio") updateStudioCharts(lastPreview);
     if (next === "compare" && comparePanel) comparePanel.refresh().catch((e) => notice(e.message, true));
     if (next === "history") runHistory().catch((e) => notice(e.message, true));
+    if (next === "markets") marketWorkspace?.enter();
     if (next === "sweeps" && !sweepActive) setupAxes();
     if (next === "automation") loadAgentSetup();
     window.StudyWorkspace?.setActive(next === "experiments", route);
@@ -661,8 +765,10 @@
   };
   function shareMarket(graph) {
     const key = graph.dataset_id ?? "btc-spot-1h";
-    if (!Object.hasOwn(shareMarkets,key)) throw Error("This lab has no compatible dataset for this strategy.");
-    return shareMarkets[key];
+    if (Object.hasOwn(shareMarkets,key)) return shareMarkets[key];
+    const market = markets.find(m => m.id === key);
+    if (!market) throw Error("Import the pinned " + key + " tape in Markets before opening this strategy.");
+    return ["/api/datasets/" + encodeURIComponent(key), QuantMarkets.label(market)];
   }
   function openStrategyShare(value, directSettings, id) {
     const frozen = clone(value);
@@ -671,8 +777,9 @@
       const [market,settings] = await Promise.all([
         api(route), directSettings === undefined ? backtester.settingsForShare(frozen,id) : directSettings,
       ]);
-      const bundle = QuantShare.strategy(frozen,null,catalog,market);
-      await api("/api/validate",{graph:bundle.graph});
+      const checked = await api("/api/validate",{graph:frozen});
+      const value = {...frozen, ...(checked.market_bindings ? {market_bindings:checked.market_bindings} : {})};
+      const bundle = QuantShare.strategy(value,null,catalog,market);
       if (settings) {
         try { bundle.backtest = QuantShare.settings(bundle.graph,settings); }
         catch (e) { return {bundle,note:"Graph ready. Backtest setup omitted: "+e.message}; }
@@ -693,7 +800,7 @@
     return (base || "copy")+"-"+crypto.randomUUID().slice(0,8);
   }
   async function prepareShareImport(data) {
-    const currentCatalog = await api("/api/catalog");
+    const [currentCatalog] = await Promise.all([api("/api/catalog"), refreshMarkets()]);
     let bundle;
     if (QuantShare.isBundle(data) || Object.hasOwn(data ?? {}, "format") && !data?.targets) {
       bundle = QuantShare.parse(data);
@@ -790,6 +897,14 @@
     const value = clone(graph),
       remap = new Map(),
       existing = new Set(value.nodes.map((n) => n.id));
+    if (branch.dataset_id && branch.dataset_id !== (value.dataset_id ?? QuantMarkets.defaultId))
+      throw Error("This branch has a different primary tape. Use Markets to add its series to the current graph.");
+    for (const [id, pin] of Object.entries(branch.market_bindings || {})) {
+      value.market_bindings ??= {};
+      if (Object.hasOwn(value.market_bindings, id) && value.market_bindings[id] !== pin)
+        throw Error("Branches pin different revisions of " + id + ".");
+      Object.defineProperty(value.market_bindings, id, {value:pin, enumerable:true, configurable:true});
+    }
     if (branch.custom_nodes) {
       for (const [op, def] of Object.entries(branch.custom_nodes)) {
         value.custom_nodes ??= {};
@@ -866,16 +981,9 @@
     if (isSynthetic()) {
       $("market-source-label").textContent = "Synthetic demo";
       $("study-source-label").textContent = "Demo workspace. Check the selected study's data and provenance.";
-      $("refresh").disabled = true;
-      $("autoRefresh").value = "0";
-      $("autoRefresh").disabled = true;
     }
     $("lastCandle").textContent = stamp(dataset.end);
     $("coverage").textContent = num(dataset.observed) + " bars · " + num(dataset.missing) + " gaps";
-    for (const id of ["start", "end"]) {
-      $(id).min = date(dataset.start);
-      $(id).max = date(dataset.end);
-    }
     windowInfo();
   }
   async function marketTape() {
@@ -923,39 +1031,24 @@
     svg.append(p);
   }
   function isSynthetic() { return String(dataset?.source || "").startsWith("Synthetic"); }
-  async function refresh(manual) {
-    if (refreshing || isSynthetic()) return;
+  async function refreshBtc() {
+    if (refreshing) throw new Error("The BTC feed is already refreshing.");
+    if (isSynthetic()) throw new Error("Synthetic BTC data is a fixed tape.");
     refreshing = true;
-    $("refresh").disabled = true;
-    $("refresh").textContent = "Refreshing…";
     try {
       const out = await api("/api/refresh", {}),
         changed = out.dataset.revision !== dataset.revision;
       dataset = out.dataset;
+      await refreshMarkets();
       metadata();
       if (changed) {
         await marketTape();
         schedule(0);
       }
-      if (manual || changed)
-        notice(
-          out.refresh.added
-            ? num(out.refresh.added) + " completed candles added."
-            : "Archive is current through " + stamp(dataset.end) + " UTC.",
-        );
-    } catch (e) {
-      notice("Market refresh failed. " + e.message, true);
+      return {...out, changed};
     } finally {
       refreshing = false;
-      $("refresh").disabled = false;
-      $("refresh").textContent = "↻  Refresh data";
     }
-  }
-  function autoRefresh() {
-    clearInterval(interval);
-    const seconds = Number($("autoRefresh").value);
-    if (seconds) interval = setInterval(() => { if (tab !== "experiments" && tab !== "backtest") refresh(false); }, seconds * 1000);
-    persist();
   }
   async function sync() {
     if (tab === "experiments" || tab === "backtest") return;
@@ -998,6 +1091,7 @@
       }
       if (metadataNow.revision !== dataset.revision && !refreshing) {
         dataset = metadataNow;
+        await refreshMarkets();
         metadata();
         await marketTape();
         schedule(0);
@@ -1352,9 +1446,10 @@
   }
   function automation() {
     $("cliExample").textContent = [
-      "python quant.py node-language",
-      "python quant.py node bounded-momentum --revision 1 | python quant.py test-node --bind price=close --param period=12 --start 2026-11-20 --end 2026-11-21",
-      "python quant.py node bounded-momentum --revision 1 | python quant.py save-node my-momentum --expected-revision 0",
+      "uv run --locked --no-dev quant.py datasets",
+      "uv run --locked --no-dev quant.py node-language",
+      "uv run --locked --no-dev quant.py node bounded-momentum --revision 1 | uv run --locked --no-dev quant.py test-node --bind price=close --param period=12 --start 2026-11-20 --end 2026-11-21",
+      "uv run --locked --no-dev quant.py node bounded-momentum --revision 1 | uv run --locked --no-dev quant.py save-node my-momentum --expected-revision 0",
     ].join("\n");
     $("agentClient").onchange = showAgentConfig;
     $("agentStudy").onchange = showEvidencePrompt;
@@ -1504,8 +1599,6 @@
         persist();
         schedule(0);
       };
-    $("refresh").onclick = () => refresh(true);
-    $("autoRefresh").onchange = autoRefresh;
     $("reloadRuns").onclick = () => runHistory().catch((e) => notice(e.message, true));
     $("secondAxis").onclick = () => {
       const other = axisDefs.findIndex((_, i) => i !== axisRows[0].select.selectedIndex);
@@ -1561,6 +1654,7 @@
       api("/api/dataset"),
       api("/api/nodes"),
     ]);
+    await refreshMarkets();
     catalog = catalogBase;
     librarySignature = JSON.stringify(nodeList.nodes.map((r) => [r.id, r.revision]));
     $("serviceState").textContent = "Rust online";
@@ -1579,15 +1673,19 @@
     revision = restored?.revision || 0;
     dirty = !!restored?.dirty;
     $("range").value = restored?.range || "14";
-    $("start").value = restored?.start || date(dataset.end - 13 * 86400);
-    $("end").value = restored?.end || date(dataset.end);
-    $("autoRefresh").value = restored?.auto || "0";
+    const primary = graphMarket() || dataset;
+    $("start").value = restored?.start || date(Math.max(primary.start, primary.end - 13 * 86400));
+    $("end").value = restored?.end || date(primary.end);
     editor = GraphEditor.mount($("editor"), {
       catalog,
       graph,
       onChange: edit,
       onOpenCustom: (op, id) => openNodeDefinition(op, id).catch((e) => notice(e.message, true)),
     });
+    marketWorkspace = QuantMarkets.mount({api, list:() => markets, refresh:refreshMarkets, graph:() => graph,
+      primary:usePrimaryMarket, add:addMarketSeries, refreshBtc, manage:() => activate("markets"),
+      onWorkingSet:() => applyCatalog(graph, true)});
+    applyCatalog(graph, true);
     const market = () => dataset;
     const mountCharts = (host, options) => QuantCharts.mount(host, market, options);
     const replayMain = WorkspaceCharts.bindPrimary($("charts"), market, { separateDetails:true });
@@ -1678,13 +1776,16 @@
     setupAxes();
     sweepTable();
     pickList();
-    autoRefresh();
     activate(location.hash.slice(1) || "studio", false, true);
     openLinkedStarter();
     if (tab === "experiments" || tab === "backtest") deferredSpotStartup = true;
     else await loadSpotWorkspace();
-    setInterval(sync, 5500);
-    window.addEventListener("focus", sync);
+    function syncViews() {
+      sync();
+      if (tab === "markets" && !document.hidden) marketWorkspace.sync();
+    }
+    setInterval(syncViews, 5500);
+    window.addEventListener("focus", syncViews);
   }
   boot().catch((e) => {
     notice("Could not initialize the lab. " + e.message, true);

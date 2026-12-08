@@ -261,9 +261,11 @@ pub fn run_summary(record: &Value) -> ApiResult<Value> {
         }
         summaries.push(item);
     }
-    Ok(
-        json!({"id":record["id"],"created_at":record["created_at"],"graph_hash":record["graph_hash"],
+    let mut summary = json!({"id":record["id"],"created_at":record["created_at"],"graph_hash":record["graph_hash"],
         "dataset_revision":record["dataset_revision"],"elapsed_ms":record["elapsed_ms"],"window":record["window"],
-        "name":record["graph"]["name"],"rows":rows,"outputs":summaries}),
-    )
+        "name":record["graph"]["name"],"rows":rows,"outputs":summaries});
+    if let Some(dataset) = record.get("dataset") {
+        summary["dataset"] = dataset.clone();
+    }
+    Ok(summary)
 }

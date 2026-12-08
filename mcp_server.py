@@ -138,6 +138,7 @@ TOOLS = {
             ["definition", "bindings"],
         ),
         tool("dataset", "Inspect local BTC archive coverage and revision."),
+        tool("datasets", "List installed markets, their coverage, timeframes and revisions. Use an id as graph.dataset_id or in an hourly market_source node."),
         tool(
             "list_templates", "List bundled starter graphs by ID, name and description."
         ),
@@ -347,6 +348,7 @@ def execute(client, name, args):
         "list_nodes": "/api/nodes",
         "node_language": "/api/nodes/language",
         "dataset": "/api/dataset",
+        "datasets": "/api/datasets",
         "list_experiments": "/api/experiments",
         "list_runs": "/api/runs",
     }

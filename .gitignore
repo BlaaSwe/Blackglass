@@ -2,6 +2,7 @@
 /*
 !/.gitignore
 !/.gitattributes
+!/.python-version
 !/.github/
 /.github/*
 !/.github/workflows/
@@ -14,11 +15,14 @@
 !/THIRD_PARTY_NOTICES.md
 !/README.md
 !/requirements.txt
+!/pyproject.toml
+!/uv.lock
 !/open_lab.ps1
 !/Open Blackglass.cmd
 !/check_mcp.py
 !/demo_data.py
 !/market_archive.py
+!/market_import.py
 !/mcp_server.py
 !/mcp_studies.py
 !/parquet_storage.py

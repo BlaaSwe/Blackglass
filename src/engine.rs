@@ -1,4 +1,4 @@
-//! Evaluate hourly series on the original UTC grid. Missing observations stay missing.
+//! Evaluate market series on the original UTC grid. Missing observations stay missing.
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
 use std::collections::{HashMap, HashSet};
@@ -7,7 +7,40 @@ use std::ops::Range;
 pub const STUDY_FIELDS: [&str; 12] = ["atr14", "ny_move", "ny_band", "rolling_move", "rolling_band", "ny_ready", "always_ready", "clock_ready", "ny_range_high", "ny_range_low", "liquidity_range_high", "liquidity_range_low"];
 
 pub type Series = Vec<Option<f64>>;
-type Columns = HashMap<String, Series>;
+pub type Columns = HashMap<String, Series>;
+
+pub fn valid_market_id(id: &str) -> bool {
+    let alnum = |c: u8| c.is_ascii_lowercase() || c.is_ascii_digit();
+    id.len() <= 48
+        && id.as_bytes().first().copied().is_some_and(alnum)
+        && id.bytes().all(|c| alnum(c) || c == b'-' || c == b'_')
+}
+
+pub struct MarketSeries<'a> {
+    // Index in the secondary tape at primary index 0. Both clocks use the same timeframe.
+    pub offset: i64,
+    pub columns: &'a Columns,
+    pub gap_prefix: &'a [u32],
+}
+
+impl MarketSeries<'_> {
+    fn index(&self, index: usize) -> Option<usize> {
+        usize::try_from((index as i64).checked_add(self.offset)?).ok()
+    }
+
+    fn read(&self, index: usize, field: &str) -> Option<f64> {
+        self.columns.get(field)?.get(self.index(index)?).copied().flatten()
+    }
+
+    fn has_gap(&self, first: usize, last: usize) -> bool {
+        match (self.index(first), self.index(last)) {
+            (Some(a), Some(b)) if b < self.gap_prefix.len().saturating_sub(1) => {
+                self.gap_prefix[a] != self.gap_prefix[b + 1]
+            }
+            _ => true,
+        }
+    }
+}
 
 #[derive(Debug)]
 pub struct Evaluation {
@@ -36,6 +69,7 @@ pub fn catalog() -> Value {
     let pair = &["Left", "Right"];
     Value::Array(vec![
         node("source","Market series","Inputs",&[],json!([{"key":"field","label":"Field","default":"close","choices":["open","high","low","close","volume"]}]),"Read a recorded OHLCV field for the completed bar."),
+        node("market_source","Other market series","Inputs",&[],json!([{"key":"dataset_id","label":"Market","type":"dataset_id","default":"btc-spot-1h"},{"key":"field","label":"Field","default":"close","choices":["open","high","low","close","volume"]}]),"Read a market field at the same UTC bar close. The timeframe must match the primary market. Missing bars stay missing."),
         node("study_input","Intraday study input","Inputs",&[],json!([{"key":"field","label":"Field","default":"ny_band","choices":STUDY_FIELDS}]),"Read a pinned 5-minute input: causal band, calendar eligibility or Wilder ATR. Requires the BTC 5m study tape."),
         node("const","Constant","Inputs",&[],json!([param("value","Value",1.,-1e12,1e12,0.01)]),"Use the same finite numeric value at every index."),
         node("shift","Shift","Time",series,json!([param("bars","Offset (bars)",1.,-1441.,1441.,1.)]),"Read the input at t + offset. A positive offset reads a future bar."),
@@ -151,6 +185,10 @@ fn prepare(node: &mut Node, definition: &Value) -> Result<(), String> {
             if !choices.contains(value) {
                 return Err(format!("Unknown {key} on {}.", node.id));
             }
+        } else if field["type"] == "dataset_id" {
+            if !value.as_str().is_some_and(valid_market_id) {
+                return Err(format!("Invalid market id on {}.", node.id));
+            }
         } else {
             let x = value
                 .as_f64()
@@ -216,9 +254,13 @@ fn vintage_params(node:&Node) -> crate::vmd::Params {
 }
 
 fn support(node: &Node, previous: &HashMap<String, Support>) -> Support {
-    if matches!(node.op.as_str(), "source" | "study_input") {
+    if matches!(node.op.as_str(), "source" | "study_input" | "market_source") {
         return Some((0, 0));
     }
+    support_inputs(node, |id| previous[id])
+}
+
+fn support_inputs(node: &Node, get: impl Fn(&str) -> Support) -> Support {
     if node.op == "triple_barrier" {
         let h = node.params["horizon"].as_f64().unwrap() as isize;
         return node
@@ -226,14 +268,14 @@ fn support(node: &Node, previous: &HashMap<String, Support>) -> Support {
             .iter()
             .enumerate()
             .filter_map(|(i, id)| {
-                previous[id].map(|(lo, hi)| if i == 0 { (lo, hi) } else { (lo + 1, hi + h) })
+                get(id).map(|(lo, hi)| if i == 0 { (lo, hi) } else { (lo + 1, hi + h) })
             })
             .reduce(|(a, b), (c, d)| (a.min(c), b.max(d)));
     }
     let (low, high) = node
         .inputs
         .iter()
-        .filter_map(|s| previous[s])
+        .filter_map(|s| get(s))
         .reduce(|(a, b), (c, d)| (a.min(c), b.max(d)))?;
     let setting = |key: &str| node.params[key].as_f64().unwrap() as isize;
     Some(match node.op.as_str() {
@@ -354,6 +396,7 @@ fn compute(
     node: &Node,
     inputs: &[&[Option<f64>]],
     columns: &Columns,
+    markets: &HashMap<String, MarketSeries<'_>>,
     clock: Range<usize>,
 ) -> Result<Series, String> {
     let n = clock.len();
@@ -374,6 +417,12 @@ fn compute(
                 .get(field)
                 .ok_or_else(|| format!("No '{field}' data available for {}.", node.id))?;
             Ok(src[clock].iter().map(|x| x.and_then(finite)).collect())
+        }
+        "market_source" => {
+            let id = node.params["dataset_id"].as_str().unwrap();
+            let field = node.params["field"].as_str().unwrap();
+            let market = markets.get(id).ok_or_else(|| format!("No market '{id}' bound to {}.", node.id))?;
+            Ok(clock.map(|i| market.read(i, field).and_then(finite)).collect())
         }
         "const" => Ok(vec![Some(setting("value")); n]),
         "_fx_missing" => Ok(vec![None; n]),
@@ -630,7 +679,17 @@ pub fn evaluate_window(
     first: usize,
     stop: usize,
 ) -> Result<Evaluation, String> {
-    evaluate_grid::<false>(graph, columns, first, stop)
+    evaluate_market_window(graph, columns, &HashMap::new(), first, stop)
+}
+
+pub fn evaluate_market_window(
+    graph: &Value,
+    columns: &Columns,
+    markets: &HashMap<String, MarketSeries<'_>>,
+    first: usize,
+    stop: usize,
+) -> Result<Evaluation, String> {
+    evaluate_grid::<false>(graph, columns, markets, first, stop)
 }
 
 /// Also count the availability of intermediate graph rows on a growing live clock.
@@ -639,6 +698,7 @@ pub fn evaluate_decision_features(graph: &Value, columns: &Columns) -> Result<Ev
     evaluate_grid::<true>(
         graph,
         columns,
+        &HashMap::new(),
         0,
         columns.values().next().map_or(0, Vec::len),
     )
@@ -647,6 +707,7 @@ pub fn evaluate_decision_features(graph: &Value, columns: &Columns) -> Result<Ev
 fn evaluate_grid<const DECISION_CLOCK: bool>(
     graph: &Value,
     columns: &Columns,
+    markets: &HashMap<String, MarketSeries<'_>>,
     first: usize,
     stop: usize,
 ) -> Result<Evaluation, String> {
@@ -783,6 +844,7 @@ fn evaluate_grid<const DECISION_CLOCK: bool>(
             gaps[i + 1] = gaps[i] + usize::from(x.and_then(finite).is_none());
         }
     }
+    let mut source_bounds = HashMap::<&str, HashMap<&str, Support>>::new();
     for i in order {
         let node = &graph.nodes[i];
         let inputs = node
@@ -794,7 +856,7 @@ fn evaluate_grid<const DECISION_CLOCK: bool>(
             })
             .collect::<Vec<_>>();
         let bounds = support(node, &supports);
-        let all = compute(node, &inputs, columns, clocks[i].clone())?;
+        let all = compute(node, &inputs, columns, markets, clocks[i].clone())?;
         let mut data = if clocks[i] == needed[i] {
             all
         } else {
@@ -815,9 +877,9 @@ fn evaluate_grid<const DECISION_CLOCK: bool>(
         if variable_support {
             path_dependent.insert(node.id.clone());
         }
-        if let Some((low, high)) = bounds {
+        if markets.is_empty() {
             // First-touch and explicit gap-aware operators enforce their own validity.
-            if !variable_support && low < high && gaps[n] > 0 {
+            if let Some((low, high)) = bounds.filter(|(low, high)| !variable_support && low < high && gaps[n] > 0) {
                 for (i, p) in (needed[i].start..).zip(&mut data) {
                     if let (Some(a), Some(b)) =
                         (i.checked_add_signed(low), i.checked_add_signed(high))
@@ -828,6 +890,37 @@ fn evaluate_grid<const DECISION_CLOCK: bool>(
                     }
                 }
             }
+        } else {
+            let clocks = match node.op.as_str() {
+                "source" | "study_input" => HashMap::from([("", Some((0, 0)))]),
+                "market_source" => HashMap::from([(node.params["dataset_id"].as_str().unwrap(), Some((0, 0)))]),
+                _ => node.inputs.iter()
+                    .flat_map(|id| source_bounds[id.as_str()].keys().copied())
+                    .collect::<HashSet<_>>()
+                    .into_iter()
+                    .map(|source| {
+                        (source, support_inputs(node, |id| source_bounds[id].get(source).copied().flatten()))
+                    })
+                    .collect(),
+            };
+            if !variable_support {
+                for (&source, &range) in &clocks {
+                    let Some((low, high)) = range.filter(|(low, high)| low < high) else {
+                        continue;
+                    };
+                    for (i, value) in (needed[i].start..).zip(&mut data) {
+                        let missing = match (i.checked_add_signed(low), i.checked_add_signed(high)) {
+                            (Some(a), Some(b)) if b < n && source.is_empty() => gaps[a] != gaps[b + 1],
+                            (Some(a), Some(b)) if b < n => markets[source].has_gap(a, b),
+                            _ => false,
+                        };
+                        if missing {
+                            *value = None;
+                        }
+                    }
+                }
+            }
+            source_bounds.insert(&node.id, clocks);
         }
         let decision_delay = support(node, &required_clocks).map_or(0, |(_, end)| end.max(0));
         required_clocks.insert(node.id.clone(), Some((0, decision_delay)));
@@ -934,6 +1027,40 @@ mod tests {
             assert_eq!(evaluation.lookahead[id], 4);
             assert_eq!(evaluation.values[id][6], None);
         }
+    }
+
+    #[test]
+    fn other_markets_align_closes_keep_gaps_and_use_only_required_timestamps() {
+        let primary = close_data(&[10., 11., 12., 13., 14., 15., 16.]);
+        let mut eth = HashMap::from([("close".to_owned(), vec![Some(20.), None, Some(24.), Some(26.), Some(28.)])]);
+        let graph = json!({"version":1,"nodes":[
+            node("primary", "source", &[], json!({})),
+            node("eth", "market_source", &[], json!({"dataset_id":"eth-usdt"})),
+            node("lag", "shift", &["eth"], json!({"bars":-2})),
+            node("return", "pct", &["eth","lag"], json!({})),
+            node("mixed_clock", "add", &["primary","lag"], json!({}))
+        ]});
+        let evaluate = |columns: &Columns, first, stop| evaluate_market_window(
+            &graph, &primary,
+            &HashMap::from([("eth-usdt".to_owned(), MarketSeries {
+                offset: -1,
+                columns,
+                gap_prefix: &[0, 0, 1, 1, 1, 1],
+            })]),
+            first, stop,
+        ).unwrap();
+        let full = evaluate(&eth, 0, 7);
+        assert_eq!(full.values["eth"], [None, Some(20.), None, Some(24.), Some(26.), Some(28.), None]);
+        assert_eq!(full.values["return"][3], None);
+        assert!((full.values["return"][5].unwrap() - 100. / 6.).abs() < 1e-12);
+        assert_eq!(full.values["mixed_clock"][3], Some(33.));
+        assert!(full.decision_lookahead.values().all(|v| *v == 0));
+        let narrow = evaluate(&eth, 3, 5);
+        for (id, values) in &narrow.values {
+            assert_eq!(values, &full.values[id][3..5]);
+        }
+        eth.get_mut("close").unwrap()[4] = Some(999.);
+        assert_eq!(narrow.values, evaluate(&eth, 3, 5).values);
     }
 
     #[test]

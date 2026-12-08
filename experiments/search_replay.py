@@ -7,7 +7,7 @@ import json
 
 import backtest_spot as spot
 import backtest_workspace as perp
-from backtest_sweep import RevisionChanged
+from backtest_sweep import RevisionChanged, is_perp
 from intraday_replay import available_at_close
 
 
@@ -113,7 +113,7 @@ class SearchReplay:
 
     def run(self, graph, settings):
         self._check_engine()
-        if "dataset_id" not in graph:
+        if not is_perp(graph):
             self.metrics["spot_books"] += 1
             result = spot.run_backtest(self.client, graph, settings)
             self._check_engine()
