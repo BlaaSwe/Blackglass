@@ -8,14 +8,14 @@ Blackglass is a local strategy research workbench. Combine markets in visual ind
 
 ### Windows
 
+Download the [prebuilt Windows x64 ZIP](https://github.com/BlaaSwe/Blackglass/releases/download/v0.1.0-rc6/blackglass-0.1.0-rc6-windows-x64.zip), extract it to a writable folder and double-click **Open Blackglass.cmd**. The download includes the Python runtime and synthetic demo and can start offline.
+
 For a source checkout, install **uv**, **Rust 1.98.1 or newer with Cargo**, and the **Visual Studio C++ Build Tools** with the Windows SDK. Run these commands from the repository directory using PowerShell. [Install uv](https://docs.astral.sh/uv/getting-started/installation/)
 
 ```powershell
 uv sync --locked --no-dev
 uv run --locked --no-dev serve.py
 ```
-
-If you have the prebuilt Windows ZIP, extract it to a writable folder and double-click **Open Blackglass.cmd**. The launcher reuses a compatible Python environment or prepares one with uv. An existing compatible environment can start without network access.
 
 ### Linux and macOS
 
@@ -128,6 +128,6 @@ Run the smoke test from a clean checkout with the pinned Python dependencies ins
 
 ## Build downloads
 
-Run `uv run --locked --no-dev packaging/build_release.py` to build the source ZIP. On x64 Windows, add `--windows` to build **blackglass-0.1.0-rc6-windows-x64.zip** with the two release binaries and the generated demo data. The Windows build requires Cargo and Rust's `rust-docs` component for license notices. The packaging script uses a source allowlist and writes SHA-256 receipts in `dist/`.
+Run `uv run --locked --no-dev packaging/build_release.py` to build the source ZIP. On x64 Windows, add `--windows` to build **blackglass-0.1.0-rc6-windows-x64.zip** with the two release binaries, a bundled Python runtime, and generated demo data. The Windows build uses uv to install pinned runtime dependencies and Cargo with Rust's `rust-docs` component for notices. The packaging script uses a source allowlist and writes SHA-256 receipts in `dist/`.
 
 Blackglass is distributed under the MIT license. [MIT license](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md)

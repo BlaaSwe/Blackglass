@@ -22,6 +22,11 @@ function Test-LabPython($candidate) {
     return $LASTEXITCODE -eq 0
 }
 function Get-LabPython {
+    $bundled = Join-Path $labPath 'runtime/python/python.exe'
+    if (Test-Path -LiteralPath $bundled -PathType Leaf) {
+        if (Test-LabPython $bundled) { return $bundled }
+        throw 'The bundled Python runtime is incomplete. Extract the full Blackglass Windows ZIP again.'
+    }
     $venv = Join-Path $labPath '.venv/Scripts/python.exe'
     if (Test-LabPython $venv) { return $venv }
     $uv = Get-Command uv -CommandType Application -ErrorAction SilentlyContinue

@@ -14,13 +14,14 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = "0.1.0-rc6"
 PREFIX = f"blackglass-{VERSION}"
+WINDOWS_PYTHON = "cpython-3.12.13-windows-x86_64-none"
 PRODUCT = {
     "": """.gitignore .gitattributes .python-version Cargo.toml Cargo.lock LICENSE THIRD_PARTY_NOTICES.md
            pyproject.toml uv.lock requirements.txt open_lab.ps1
            serve.py demo_data.py market_archive.py market_import.py refresh_data.py parquet_storage.py quant.py
            check_mcp.py mcp_server.py mcp_studies.py""",
     ".github/workflows": "ci.yml",
-    "packaging": "README.md build_release.py smoke.py demo-study.json chart-workspace.png",
+    "packaging": "README.md WINDOWS.md build_release.py smoke.py demo-study.json chart-workspace.png",
     "examples": "README.md regime-target-study.json",
     "src": """main.rs auto_refresh.rs engine.rs experiments.rs backtest_sweeps.rs formula.rs lib.rs market.rs nodes.rs perp_parquet.rs
               recordings.rs replay.rs replay_cli.rs replay_fills.rs spot_tape.rs store.rs strategy.rs vmd.rs""",
@@ -77,6 +78,55 @@ def cargo(env):
     return executable
 
 
+def windows_app_files(source):
+    build_files = {".gitignore", ".gitattributes", "Cargo.toml", "Cargo.lock", "requirements.txt", "serve.py"}
+    files = {}
+    for name, contents in source.items():
+        path = Path(name)
+        if name in build_files or path.name.startswith("test_"):
+            continue
+        if path.parts[0] in {".github", "src", "tests"}:
+            continue
+        if path.parts[0] == "bench" and name != "bench/benchmark.py":
+            continue
+        if path.parts[0] == "packaging" and name != "packaging/demo-study.json":
+            continue
+        files[name] = contents
+    files["README.md"] = source["packaging/WINDOWS.md"]
+    return files
+
+
+def windows_python_files(work):
+    uv = shutil.which("uv")
+    if not uv:
+        raise SystemExit("Install uv to assemble the Windows package's Python runtime.")
+    install = work / "python"
+    subprocess.run([uv, "python", "install", "--no-bin", "--no-registry",
+                    "--install-dir", str(install), WINDOWS_PYTHON], cwd=ROOT, check=True)
+    home = install / WINDOWS_PYTHON
+    interpreter = home / "python.exe"
+    requirements = work / "locked-requirements.txt"
+    subprocess.run([uv, "export", "--locked", "--no-dev", "--no-emit-project",
+                    "--format", "requirements-txt", "--output-file", str(requirements)],
+                   cwd=ROOT, stdout=subprocess.DEVNULL, check=True)
+    subprocess.run([uv, "pip", "install", "--require-hashes", "--no-deps", "--only-binary=:all:",
+                    "--python", str(interpreter), "--target", str(home / "Lib/site-packages"),
+                    "-r", str(requirements)], cwd=ROOT, check=True)
+    subprocess.run([interpreter, "-I", "-B", "-c", "import numpy, optuna, pyarrow, tzdata"], check=True)
+    files = {}
+    for path in home.rglob("*"):
+        relative = path.relative_to(home)
+        if (not path.is_file() or path.name == ".lock" or path.suffix in {".pyc", ".pyo"}
+                or set(relative.parts) & {"__pycache__", "Scripts", "tests"}
+                or relative.parts[0] in {"include", "libs"}
+                or relative.parts[:3] == ("Lib", "site-packages", "bin")):
+            continue
+        if path.is_symlink():
+            raise ValueError(f"Unexpected linked Python runtime file: {relative}")
+        files["runtime/python/" + relative.as_posix()] = path.read_bytes()
+    return files
+
+
 def windows_files():
     sys.path.insert(0, str(ROOT))
     from demo_data import DEMO_MARKET_FILES, FILES, bootstrap
@@ -92,7 +142,7 @@ def windows_files():
     env["CARGO_TARGET_DIR"] = str(target)
     env["CARGO_ENCODED_RUSTFLAGS"] = "\x1f".join([
         f"--remap-path-prefix={Path.home()}=/build/user", f"--remap-path-prefix={ROOT}=/build/quant-lab",
-        "-Cstrip=symbols", "-Clink-arg=/Brepro",
+        "-Cstrip=symbols", "-Clink-arg=/Brepro", "-Ctarget-feature=+crt-static",
     ])
     subprocess.run([rust, "build", "--release", "--locked"], cwd=ROOT, env=env, check=True)
     files = {"target/release/" + name: (target / "release" / name).read_bytes()
@@ -122,6 +172,7 @@ def windows_files():
         bootstrap(Path(work))
         for name in (*FILES, *DEMO_MARKET_FILES):
             files[name] = (Path(work) / name).read_bytes()
+        files.update(windows_python_files(Path(work)))
     return files
 
 
@@ -160,7 +211,7 @@ def main():
     source = source_files()
     archives = {PREFIX + "-source.zip": source}
     if args.windows:
-        archives[PREFIX + "-windows-x64.zip"] = {**source, **windows_files()}
+        archives[PREFIX + "-windows-x64.zip"] = {**windows_app_files(source), **windows_files()}
     with tempfile.TemporaryDirectory(dir=args.out) as temp:
         stage = Path(temp)
         checksums = []
