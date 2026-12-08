@@ -1,0 +1,4 @@
+numpy==2.3.5
+optuna==4.1.0
+pyarrow==26.0.1
+tzdata==2023.3; sys_platform == "win32"

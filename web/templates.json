@@ -1,0 +1,1620 @@
+[
+  {
+    "id": "low-pass",
+    "description": "Overlay a trailing EMA and a centered Gaussian on BTC. Compare long and short labels from the distance between price and each filter.",
+    "graph": {
+      "version": 1,
+      "name": "Price vs low-pass filters",
+      "nodes": [
+        {
+          "id": "price",
+          "op": "source",
+          "inputs": [],
+          "params": {
+            "field": "close"
+          },
+          "x": 0,
+          "y": 73.0,
+          "name": "BTC close"
+        },
+        {
+          "id": "ema",
+          "op": "ema",
+          "inputs": [
+            "price"
+          ],
+          "params": {
+            "window": 12
+          },
+          "x": 240,
+          "y": 0,
+          "name": "Trailing EMA"
+        },
+        {
+          "id": "gaussian",
+          "op": "gauss",
+          "inputs": [
+            "price"
+          ],
+          "params": {
+            "radius": 6
+          },
+          "x": 240,
+          "y": 146,
+          "name": "Centered Gaussian"
+        },
+        {
+          "id": "live_gap",
+          "op": "pct",
+          "inputs": [
+            "price",
+            "ema"
+          ],
+          "params": {},
+          "x": 480,
+          "y": 0,
+          "name": "Distance to EMA"
+        },
+        {
+          "id": "center_gap",
+          "op": "pct",
+          "inputs": [
+            "price",
+            "gaussian"
+          ],
+          "params": {},
+          "x": 480,
+          "y": 146,
+          "name": "Distance to Gaussian"
+        }
+      ],
+      "outputs": [
+        {
+          "node": "live_gap",
+          "name": "Price vs EMA",
+          "band": 0.15,
+          "unit": "%"
+        },
+        {
+          "node": "center_gap",
+          "name": "Price vs centered filter",
+          "band": 0.15,
+          "unit": "%"
+        },
+        {
+          "node": "ema",
+          "name": "Trailing EMA",
+          "band": 0,
+          "unit": "USDT"
+        },
+        {
+          "node": "gaussian",
+          "name": "Centered Gaussian",
+          "band": 0,
+          "unit": "USDT"
+        }
+      ]
+    }
+  },
+  {
+    "id": "starter-price-average",
+    "level": "Simple",
+    "description": "Compare hourly BTC close with its trailing 12-hour average. Change the window to see how quickly the line follows price.",
+    "graph": {
+      "version": 1,
+      "name": "Price and its average",
+      "nodes": [
+        {
+          "id": "close",
+          "name": "BTC close",
+          "op": "source",
+          "inputs": [],
+          "params": {
+            "field": "close"
+          }
+        },
+        {
+          "id": "average",
+          "name": "Trailing average",
+          "op": "mean",
+          "inputs": [
+            "close"
+          ],
+          "params": {
+            "window": 12
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "node": "average",
+          "name": "Trailing average",
+          "unit": "USDT",
+          "band": 0
+        }
+      ]
+    }
+  },
+  {
+    "id": "starter-ema-crossover",
+    "level": "Traditional TA",
+    "description": "Hold the long side while the 12-hour EMA is above the 26-hour EMA and the short side while it is below. Edit the neutral band on the crossover node to add a flat zone around crossings.",
+    "graph": {
+      "version": 1,
+      "name": "EMA crossover",
+      "nodes": [
+        {
+          "id": "close",
+          "name": "BTC close",
+          "op": "source",
+          "inputs": [],
+          "params": {
+            "field": "close"
+          }
+        },
+        {
+          "id": "fast",
+          "name": "Fast EMA",
+          "op": "ema",
+          "inputs": [
+            "close"
+          ],
+          "params": {
+            "window": 12
+          }
+        },
+        {
+          "id": "slow",
+          "name": "Slow EMA",
+          "op": "ema",
+          "inputs": [
+            "close"
+          ],
+          "params": {
+            "window": 26
+          }
+        },
+        {
+          "id": "spread",
+          "name": "Fast vs slow",
+          "op": "pct",
+          "inputs": [
+            "fast",
+            "slow"
+          ],
+          "params": {}
+        },
+        {
+          "id": "side",
+          "name": "Crossover side",
+          "op": "threshold",
+          "inputs": [
+            "spread"
+          ],
+          "params": {
+            "band": 0
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "node": "side",
+          "name": "Crossover side",
+          "unit": "side",
+          "band": 0
+        },
+        {
+          "node": "fast",
+          "name": "Fast EMA",
+          "unit": "USDT",
+          "band": 0
+        },
+        {
+          "node": "slow",
+          "name": "Slow EMA",
+          "unit": "USDT",
+          "band": 0
+        }
+      ]
+    }
+  },
+  {
+    "id": "starter-regime-lab",
+    "level": "Advanced",
+    "description": "Scale a trend by recent volatility and compare its close-time side with three six-hour outcomes: endpoint return, first barrier touched and whether an active call cleared a chosen hurdle. Use Replay to see when each becomes available.",
+    "graph": {
+      "version": 1,
+      "name": "Regime and outcome study",
+      "nodes": [
+        {
+          "id": "close",
+          "name": "BTC close",
+          "op": "source",
+          "inputs": [],
+          "params": {
+            "field": "close"
+          }
+        },
+        {
+          "id": "fast",
+          "name": "Fast EMA",
+          "op": "ema",
+          "inputs": [
+            "close"
+          ],
+          "params": {
+            "window": 12
+          }
+        },
+        {
+          "id": "slow",
+          "name": "Slow EMA",
+          "op": "ema",
+          "inputs": [
+            "close"
+          ],
+          "params": {
+            "window": 48
+          }
+        },
+        {
+          "id": "strength",
+          "name": "Volatility-scaled spread",
+          "op": "user.starter-trend-strength.v1",
+          "inputs": [
+            "fast",
+            "slow",
+            "close"
+          ],
+          "params": {
+            "window": 48
+          }
+        },
+        {
+          "id": "side",
+          "name": "Regime at close",
+          "op": "threshold",
+          "inputs": [
+            "strength"
+          ],
+          "params": {
+            "band": 0.8
+          }
+        },
+        {
+          "id": "future",
+          "name": "Future close",
+          "op": "shift",
+          "inputs": [
+            "close"
+          ],
+          "params": {
+            "bars": 6
+          }
+        },
+        {
+          "id": "outcome",
+          "name": "Endpoint return",
+          "op": "pct",
+          "inputs": [
+            "future",
+            "close"
+          ],
+          "params": {}
+        },
+        {
+          "id": "high",
+          "name": "Hourly high",
+          "op": "source",
+          "inputs": [],
+          "params": {
+            "field": "high"
+          }
+        },
+        {
+          "id": "low",
+          "name": "Hourly low",
+          "op": "source",
+          "inputs": [],
+          "params": {
+            "field": "low"
+          }
+        },
+        {
+          "id": "hit",
+          "name": "First barrier touched",
+          "op": "triple_barrier",
+          "inputs": [
+            "close",
+            "high",
+            "low"
+          ],
+          "params": {
+            "horizon": 6,
+            "up": 1,
+            "down": 1
+          }
+        },
+        {
+          "id": "keep",
+          "name": "Active call outcome",
+          "op": "user.starter-active-outcome.v1",
+          "inputs": [
+            "side",
+            "outcome"
+          ],
+          "params": {
+            "hurdle": 0.15
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "node": "side",
+          "name": "Regime at close",
+          "unit": "side",
+          "band": 0
+        },
+        {
+          "node": "outcome",
+          "name": "Forward return",
+          "unit": "%",
+          "band": 0.15
+        },
+        {
+          "node": "hit",
+          "name": "First barrier touched",
+          "unit": "side",
+          "band": 0
+        },
+        {
+          "node": "keep",
+          "name": "Keep active call",
+          "unit": "binary",
+          "band": 0
+        },
+        {
+          "node": "fast",
+          "name": "Fast EMA",
+          "unit": "USDT",
+          "band": 0
+        },
+        {
+          "node": "slow",
+          "name": "Slow EMA",
+          "unit": "USDT",
+          "band": 0
+        }
+      ],
+      "custom_nodes": {
+        "user.starter-trend-strength.v1": {
+          "name": "Volatility-scaled EMA spread",
+          "description": "Divide the fast/slow EMA percentage spread by the trailing population standard deviation of hourly percentage returns. A zero denominator yields a missing observation.",
+          "inputs": [
+            "fast",
+            "slow",
+            "price"
+          ],
+          "params": [
+            {
+              "key": "window",
+              "label": "Volatility window",
+              "default": 48,
+              "min": 2,
+              "max": 720,
+              "step": 1
+            }
+          ],
+          "expression": "pct(fast, slow) / std(pct(price, lag(price, 1)), window)",
+          "unit": "ratio",
+          "band": 0.8
+        },
+        "user.starter-active-outcome.v1": {
+          "name": "Active call outcome",
+          "description": "For a nonzero side, keep the call when its signed forward return exceeds the percentage hurdle. A flat side has no outcome label.",
+          "inputs": [
+            "side",
+            "outcome"
+          ],
+          "params": [
+            {
+              "key": "hurdle",
+              "label": "Hurdle (%)",
+              "default": 0.15,
+              "min": 0,
+              "max": 10,
+              "step": 0.05
+            }
+          ],
+          "expression": "where(side != 0, side * outcome > hurdle, missing())",
+          "unit": "binary",
+          "band": 0
+        }
+      }
+    }
+  },
+  {
+    "id": "rolling-range",
+    "description": "BTC close with the highest high and lowest low over the trailing 24 hourly bars, including the current hour.",
+    "graph": {
+      "version": 1,
+      "name": "BTC rolling range",
+      "nodes": [
+        {
+          "id": "high",
+          "name": "Hourly high",
+          "op": "source",
+          "inputs": [],
+          "params": {
+            "field": "high"
+          },
+          "x": 0,
+          "y": 0
+        },
+        {
+          "id": "low",
+          "name": "Hourly low",
+          "op": "source",
+          "inputs": [],
+          "params": {
+            "field": "low"
+          },
+          "x": 0,
+          "y": 146
+        },
+        {
+          "id": "high24",
+          "name": "Trailing maximum",
+          "op": "max",
+          "inputs": [
+            "high"
+          ],
+          "params": {
+            "window": 24
+          },
+          "x": 240,
+          "y": 0
+        },
+        {
+          "id": "low24",
+          "name": "Trailing minimum",
+          "op": "min",
+          "inputs": [
+            "low"
+          ],
+          "params": {
+            "window": 24
+          },
+          "x": 240,
+          "y": 146
+        }
+      ],
+      "outputs": [
+        {
+          "node": "high24",
+          "name": "Rolling maximum",
+          "band": 0,
+          "unit": "USDT"
+        },
+        {
+          "node": "low24",
+          "name": "Rolling minimum",
+          "band": 0,
+          "unit": "USDT"
+        }
+      ]
+    }
+  },
+  {
+    "id": "forward-return",
+    "description": "Endpoint versus average of the next four closes, measured from the same origin.",
+    "graph": {
+      "version": 1,
+      "name": "Forward return comparison",
+      "nodes": [
+        {
+          "id": "price",
+          "op": "source",
+          "inputs": [],
+          "params": {
+            "field": "close"
+          },
+          "x": 0,
+          "y": 62.5
+        },
+        {
+          "id": "future",
+          "op": "shift",
+          "inputs": [
+            "price"
+          ],
+          "params": {
+            "bars": 4
+          },
+          "x": 240,
+          "y": 0
+        },
+        {
+          "id": "avg_exit",
+          "op": "mean",
+          "inputs": [
+            "price"
+          ],
+          "params": {
+            "window": 4
+          },
+          "x": 240,
+          "y": 146
+        },
+        {
+          "id": "mean_lead",
+          "op": "shift",
+          "inputs": [
+            "avg_exit"
+          ],
+          "params": {
+            "bars": 4
+          },
+          "x": 480,
+          "y": 146
+        },
+        {
+          "id": "endpoint",
+          "op": "pct",
+          "inputs": [
+            "future",
+            "price"
+          ],
+          "params": {},
+          "x": 480,
+          "y": -25.0
+        },
+        {
+          "id": "average",
+          "op": "pct",
+          "inputs": [
+            "mean_lead",
+            "price"
+          ],
+          "params": {},
+          "x": 720,
+          "y": 146
+        }
+      ],
+      "outputs": [
+        {
+          "node": "endpoint",
+          "name": "Endpoint return",
+          "band": 0.1,
+          "unit": "%"
+        },
+        {
+          "node": "average",
+          "name": "Forward-average return",
+          "band": 0.1,
+          "unit": "%"
+        }
+      ]
+    }
+  },
+  {
+    "id": "three-targets",
+    "description": "The original endpoint, forward-average and centered-slope targets on one graph.",
+    "graph": {
+      "version": 1,
+      "name": "Three target definitions",
+      "nodes": [
+        {
+          "id": "price",
+          "op": "source",
+          "inputs": [],
+          "params": {
+            "field": "close"
+          },
+          "x": 0,
+          "y": 137.5
+        },
+        {
+          "id": "future",
+          "op": "shift",
+          "inputs": [
+            "price"
+          ],
+          "params": {
+            "bars": 4
+          },
+          "x": 240,
+          "y": 0
+        },
+        {
+          "id": "endpoint",
+          "op": "pct",
+          "inputs": [
+            "future",
+            "price"
+          ],
+          "params": {},
+          "x": 480,
+          "y": -25.0
+        },
+        {
+          "id": "avg_exit",
+          "op": "mean",
+          "inputs": [
+            "price"
+          ],
+          "params": {
+            "window": 4
+          },
+          "x": 240,
+          "y": 140
+        },
+        {
+          "id": "mean_lead",
+          "op": "shift",
+          "inputs": [
+            "avg_exit"
+          ],
+          "params": {
+            "bars": 4
+          },
+          "x": 480,
+          "y": 140
+        },
+        {
+          "id": "average",
+          "op": "pct",
+          "inputs": [
+            "mean_lead",
+            "price"
+          ],
+          "params": {},
+          "x": 720,
+          "y": 140
+        },
+        {
+          "id": "smooth",
+          "op": "tri",
+          "inputs": [
+            "price"
+          ],
+          "params": {
+            "radius": 4
+          },
+          "x": 240,
+          "y": 300.0
+        },
+        {
+          "id": "prior",
+          "op": "shift",
+          "inputs": [
+            "smooth"
+          ],
+          "params": {
+            "bars": -1
+          },
+          "x": 480,
+          "y": 400.0
+        },
+        {
+          "id": "delta",
+          "op": "sub",
+          "inputs": [
+            "smooth",
+            "prior"
+          ],
+          "params": {},
+          "x": 720,
+          "y": 312.5
+        },
+        {
+          "id": "relative",
+          "op": "div",
+          "inputs": [
+            "delta",
+            "price"
+          ],
+          "params": {},
+          "x": 960,
+          "y": 300.0
+        },
+        {
+          "id": "slope",
+          "op": "scale",
+          "inputs": [
+            "relative"
+          ],
+          "params": {
+            "factor": 400
+          },
+          "x": 1200,
+          "y": 300.0
+        }
+      ],
+      "outputs": [
+        {
+          "node": "endpoint",
+          "name": "Endpoint return",
+          "band": 0.1,
+          "unit": "%"
+        },
+        {
+          "node": "average",
+          "name": "Forward-average return",
+          "band": 0.1,
+          "unit": "%"
+        },
+        {
+          "node": "slope",
+          "name": "Centered slope",
+          "band": 0.1,
+          "unit": "%"
+        }
+      ]
+    }
+  },
+  {
+    "id": "risk-scaled",
+    "description": "Compare EMA spread with the same trend scaled by realized hourly volatility.",
+    "graph": {
+      "version": 1,
+      "name": "Volatility-scaled trend",
+      "nodes": [
+        {
+          "id": "price",
+          "op": "source",
+          "inputs": [],
+          "params": {
+            "field": "close"
+          },
+          "x": 0,
+          "y": 125
+        },
+        {
+          "id": "fast",
+          "op": "ema",
+          "inputs": [
+            "price"
+          ],
+          "params": {
+            "window": 12
+          },
+          "x": 240,
+          "y": 0
+        },
+        {
+          "id": "slow",
+          "op": "ema",
+          "inputs": [
+            "price"
+          ],
+          "params": {
+            "window": 48
+          },
+          "x": 240,
+          "y": 125
+        },
+        {
+          "id": "spread",
+          "op": "pct",
+          "inputs": [
+            "fast",
+            "slow"
+          ],
+          "params": {},
+          "x": 480,
+          "y": 50.0
+        },
+        {
+          "id": "prior",
+          "op": "shift",
+          "inputs": [
+            "price"
+          ],
+          "params": {
+            "bars": -1
+          },
+          "x": 240,
+          "y": 250
+        },
+        {
+          "id": "ret",
+          "op": "pct",
+          "inputs": [
+            "price",
+            "prior"
+          ],
+          "params": {},
+          "x": 480,
+          "y": 250
+        },
+        {
+          "id": "vol",
+          "op": "std",
+          "inputs": [
+            "ret"
+          ],
+          "params": {
+            "window": 24
+          },
+          "x": 720,
+          "y": 250
+        },
+        {
+          "id": "scaled",
+          "op": "div",
+          "inputs": [
+            "spread",
+            "vol"
+          ],
+          "params": {},
+          "x": 960,
+          "y": 125
+        }
+      ],
+      "outputs": [
+        {
+          "node": "spread",
+          "name": "EMA spread",
+          "band": 0.15,
+          "unit": "%"
+        },
+        {
+          "node": "scaled",
+          "name": "Volatility-scaled trend",
+          "band": 0.6,
+          "unit": "ratio"
+        }
+      ]
+    }
+  },
+  {
+    "id": "range-breakout",
+    "description": "Locate the current close within the preceding 24-hour high/low range.",
+    "graph": {
+      "version": 1,
+      "name": "Prior-range breakout",
+      "nodes": [
+        {
+          "id": "price",
+          "op": "source",
+          "inputs": [],
+          "params": {
+            "field": "close"
+          },
+          "x": 0,
+          "y": 250
+        },
+        {
+          "id": "high",
+          "op": "source",
+          "inputs": [],
+          "params": {
+            "field": "high"
+          },
+          "x": 0,
+          "y": 0
+        },
+        {
+          "id": "low",
+          "op": "source",
+          "inputs": [],
+          "params": {
+            "field": "low"
+          },
+          "x": 0,
+          "y": 125
+        },
+        {
+          "id": "h1",
+          "op": "shift",
+          "inputs": [
+            "high"
+          ],
+          "params": {
+            "bars": -1
+          },
+          "x": 240,
+          "y": 0
+        },
+        {
+          "id": "l1",
+          "op": "shift",
+          "inputs": [
+            "low"
+          ],
+          "params": {
+            "bars": -1
+          },
+          "x": 240,
+          "y": 125
+        },
+        {
+          "id": "top",
+          "op": "max",
+          "inputs": [
+            "h1"
+          ],
+          "params": {
+            "window": 24
+          },
+          "x": 480,
+          "y": 0
+        },
+        {
+          "id": "base",
+          "op": "min",
+          "inputs": [
+            "l1"
+          ],
+          "params": {
+            "window": 24
+          },
+          "x": 480,
+          "y": 125
+        },
+        {
+          "id": "width",
+          "op": "sub",
+          "inputs": [
+            "top",
+            "base"
+          ],
+          "params": {},
+          "x": 720,
+          "y": 0
+        },
+        {
+          "id": "level",
+          "op": "sub",
+          "inputs": [
+            "price",
+            "base"
+          ],
+          "params": {},
+          "x": 720,
+          "y": 175.0
+        },
+        {
+          "id": "pos",
+          "op": "div",
+          "inputs": [
+            "level",
+            "width"
+          ],
+          "params": {},
+          "x": 960,
+          "y": 0
+        },
+        {
+          "id": "half",
+          "op": "const",
+          "inputs": [],
+          "params": {
+            "value": 0.5
+          },
+          "x": 960,
+          "y": 162.5
+        },
+        {
+          "id": "center",
+          "op": "sub",
+          "inputs": [
+            "pos",
+            "half"
+          ],
+          "params": {},
+          "x": 1200,
+          "y": 62.5
+        },
+        {
+          "id": "range",
+          "op": "scale",
+          "inputs": [
+            "center"
+          ],
+          "params": {
+            "factor": 100
+          },
+          "x": 1440,
+          "y": 62.5
+        }
+      ],
+      "outputs": [
+        {
+          "node": "range",
+          "name": "Range position",
+          "band": 50,
+          "unit": "points"
+        }
+      ]
+    }
+  },
+  {
+    "id": "volume-gate",
+    "description": "Keep the 12-hour momentum signal only when volume is above its trailing mean.",
+    "graph": {
+      "version": 1,
+      "name": "Volume-gated momentum",
+      "nodes": [
+        {
+          "id": "price",
+          "op": "source",
+          "inputs": [],
+          "params": {
+            "field": "close"
+          },
+          "x": 0,
+          "y": 0
+        },
+        {
+          "id": "v",
+          "op": "source",
+          "inputs": [],
+          "params": {
+            "field": "volume"
+          },
+          "x": 0,
+          "y": 162.5
+        },
+        {
+          "id": "prior",
+          "op": "shift",
+          "inputs": [
+            "price"
+          ],
+          "params": {
+            "bars": -12
+          },
+          "x": 240,
+          "y": 0
+        },
+        {
+          "id": "momentum",
+          "op": "pct",
+          "inputs": [
+            "price",
+            "prior"
+          ],
+          "params": {},
+          "x": 480,
+          "y": 0
+        },
+        {
+          "id": "normal",
+          "op": "mean",
+          "inputs": [
+            "v"
+          ],
+          "params": {
+            "window": 24
+          },
+          "x": 240,
+          "y": 162.5
+        },
+        {
+          "id": "gate",
+          "op": "gt",
+          "inputs": [
+            "v",
+            "normal"
+          ],
+          "params": {},
+          "x": 480,
+          "y": 162.5
+        },
+        {
+          "id": "zero",
+          "op": "const",
+          "inputs": [],
+          "params": {
+            "value": 0
+          },
+          "x": 480,
+          "y": 325.0
+        },
+        {
+          "id": "filtered",
+          "op": "where",
+          "inputs": [
+            "gate",
+            "momentum",
+            "zero"
+          ],
+          "params": {},
+          "x": 720,
+          "y": 125
+        }
+      ],
+      "outputs": [
+        {
+          "node": "momentum",
+          "name": "Momentum",
+          "band": 0.25,
+          "unit": "%"
+        },
+        {
+          "node": "filtered",
+          "name": "Volume-gated",
+          "band": 0.25,
+          "unit": "%"
+        }
+      ]
+    }
+  },
+  {
+    "id": "future-excursions",
+    "description": "Compare the largest upward and downward excursions in the next eight bars.",
+    "graph": {
+      "version": 1,
+      "name": "Forward excursion balance",
+      "nodes": [
+        {
+          "id": "price",
+          "op": "source",
+          "inputs": [],
+          "params": {
+            "field": "close"
+          },
+          "x": 0,
+          "y": 125
+        },
+        {
+          "id": "high",
+          "op": "source",
+          "inputs": [],
+          "params": {
+            "field": "high"
+          },
+          "x": 0,
+          "y": 0
+        },
+        {
+          "id": "low",
+          "op": "source",
+          "inputs": [],
+          "params": {
+            "field": "low"
+          },
+          "x": 0,
+          "y": 250
+        },
+        {
+          "id": "future_high",
+          "op": "shift",
+          "inputs": [
+            "peak"
+          ],
+          "params": {
+            "bars": 8
+          },
+          "x": 480,
+          "y": 0
+        },
+        {
+          "id": "future_low",
+          "op": "shift",
+          "inputs": [
+            "trough"
+          ],
+          "params": {
+            "bars": 8
+          },
+          "x": 480,
+          "y": 250
+        },
+        {
+          "id": "peak",
+          "op": "max",
+          "inputs": [
+            "high"
+          ],
+          "params": {
+            "window": 8
+          },
+          "x": 240,
+          "y": 0
+        },
+        {
+          "id": "trough",
+          "op": "min",
+          "inputs": [
+            "low"
+          ],
+          "params": {
+            "window": 8
+          },
+          "x": 240,
+          "y": 250
+        },
+        {
+          "id": "up",
+          "op": "pct",
+          "inputs": [
+            "future_high",
+            "price"
+          ],
+          "params": {},
+          "x": 720,
+          "y": 0
+        },
+        {
+          "id": "down",
+          "op": "pct",
+          "inputs": [
+            "future_low",
+            "price"
+          ],
+          "params": {},
+          "x": 720,
+          "y": 250
+        },
+        {
+          "id": "balance",
+          "op": "add",
+          "inputs": [
+            "up",
+            "down"
+          ],
+          "params": {},
+          "x": 960,
+          "y": 125
+        }
+      ],
+      "outputs": [
+        {
+          "node": "up",
+          "name": "Upside excursion",
+          "band": 0.2,
+          "unit": "%"
+        },
+        {
+          "node": "down",
+          "name": "Downside excursion",
+          "band": 0.2,
+          "unit": "%"
+        },
+        {
+          "node": "balance",
+          "name": "Excursion balance",
+          "band": 0.2,
+          "unit": "%"
+        }
+      ]
+    }
+  },
+  {
+    "id": "filter-delay",
+    "description": "Compare the slope of a centered Gaussian filter with its time-available counterpart.",
+    "graph": {
+      "version": 1,
+      "name": "Gaussian filter delay",
+      "nodes": [
+        {
+          "id": "price",
+          "op": "source",
+          "inputs": [],
+          "params": {
+            "field": "close"
+          },
+          "x": 0,
+          "y": 125
+        },
+        {
+          "id": "smooth",
+          "op": "gauss",
+          "inputs": [
+            "price"
+          ],
+          "params": {
+            "radius": 6
+          },
+          "x": 240,
+          "y": 62.5
+        },
+        {
+          "id": "lag",
+          "op": "shift",
+          "inputs": [
+            "smooth"
+          ],
+          "params": {
+            "bars": -1
+          },
+          "x": 480,
+          "y": 187.5
+        },
+        {
+          "id": "change",
+          "op": "sub",
+          "inputs": [
+            "smooth",
+            "lag"
+          ],
+          "params": {},
+          "x": 720,
+          "y": 62.5
+        },
+        {
+          "id": "relative",
+          "op": "div",
+          "inputs": [
+            "change",
+            "price"
+          ],
+          "params": {},
+          "x": 960,
+          "y": 62.5
+        },
+        {
+          "id": "slope",
+          "op": "scale",
+          "inputs": [
+            "relative"
+          ],
+          "params": {
+            "factor": 400
+          },
+          "x": 1200,
+          "y": 62.5
+        },
+        {
+          "id": "causal",
+          "op": "shift",
+          "inputs": [
+            "slope"
+          ],
+          "params": {
+            "bars": -6
+          },
+          "x": 1440,
+          "y": 125
+        }
+      ],
+      "outputs": [
+        {
+          "node": "slope",
+          "name": "Centered slope",
+          "band": 0.1,
+          "unit": "%"
+        },
+        {
+          "node": "causal",
+          "name": "Delayed slope",
+          "band": 0.1,
+          "unit": "%"
+        }
+      ]
+    }
+  },
+  {
+    "id": "meta-outcome",
+    "description": "The primary side is known at the close. A binary hindsight label identifies active calls whose signed four-hour return clears the required hurdle. No primary call yields a missing meta-label.",
+    "graph": {
+      "version": 1,
+      "name": "EMA side and meta-label",
+      "nodes": [
+        {
+          "id": "price",
+          "op": "source",
+          "inputs": [],
+          "params": {
+            "field": "close"
+          },
+          "x": 0,
+          "y": 73.0,
+          "name": "BTC close"
+        },
+        {
+          "id": "fast",
+          "op": "ema",
+          "inputs": [
+            "price"
+          ],
+          "params": {
+            "window": 12
+          },
+          "x": 240,
+          "y": 0
+        },
+        {
+          "id": "slow",
+          "op": "ema",
+          "inputs": [
+            "price"
+          ],
+          "params": {
+            "window": 48
+          },
+          "x": 240,
+          "y": 146
+        },
+        {
+          "id": "diff",
+          "op": "pct",
+          "inputs": [
+            "fast",
+            "slow"
+          ],
+          "params": {},
+          "x": 480,
+          "y": 73.0
+        },
+        {
+          "id": "side",
+          "op": "threshold",
+          "inputs": [
+            "diff"
+          ],
+          "params": {
+            "band": 0.1
+          },
+          "x": 720,
+          "y": 73.0
+        },
+        {
+          "id": "exit",
+          "op": "shift",
+          "inputs": [
+            "price"
+          ],
+          "params": {
+            "bars": 4
+          },
+          "x": 240,
+          "y": 292
+        },
+        {
+          "id": "future_return",
+          "op": "pct",
+          "inputs": [
+            "exit",
+            "price"
+          ],
+          "params": {},
+          "x": 480,
+          "y": 292
+        },
+        {
+          "id": "payoff",
+          "op": "mul",
+          "inputs": [
+            "side",
+            "future_return"
+          ],
+          "params": {},
+          "x": 960,
+          "y": 146
+        },
+        {
+          "id": "hurdle",
+          "op": "const",
+          "inputs": [],
+          "params": {
+            "value": 0.15
+          },
+          "x": 960,
+          "y": 292
+        },
+        {
+          "id": "win",
+          "op": "gt",
+          "inputs": [
+            "payoff",
+            "hurdle"
+          ],
+          "params": {},
+          "x": 1200,
+          "y": 219.0
+        },
+        {
+          "id": "active",
+          "op": "abs",
+          "inputs": [
+            "side"
+          ],
+          "params": {},
+          "x": 960,
+          "y": 0
+        },
+        {
+          "id": "meta",
+          "op": "div",
+          "inputs": [
+            "win",
+            "active"
+          ],
+          "params": {},
+          "x": 1440,
+          "y": 87.6
+        }
+      ],
+      "outputs": [
+        {
+          "node": "side",
+          "name": "Primary long / short side",
+          "band": 0,
+          "unit": "side"
+        },
+        {
+          "node": "payoff",
+          "name": "Side-adjusted forward return",
+          "band": 0.15,
+          "unit": "%"
+        },
+        {
+          "node": "meta",
+          "name": "Meta-label: keep primary call",
+          "band": 0,
+          "unit": "binary"
+        }
+      ]
+    }
+  },
+  {
+    "id": "triple-barrier",
+    "description": "Label the first upside or downside barrier touched after the entry close. Flat marks expiry, a same-hour double touch is ambiguous.",
+    "graph": {
+      "version": 1,
+      "name": "First barrier touched",
+      "nodes": [
+        {
+          "id": "price",
+          "op": "source",
+          "inputs": [],
+          "params": {
+            "field": "close"
+          },
+          "x": 0,
+          "y": 73.0,
+          "name": "BTC close"
+        },
+        {
+          "id": "high",
+          "op": "source",
+          "inputs": [],
+          "params": {
+            "field": "high"
+          },
+          "x": 0,
+          "y": -73.0
+        },
+        {
+          "id": "low",
+          "op": "source",
+          "inputs": [],
+          "params": {
+            "field": "low"
+          },
+          "x": 0,
+          "y": 219.0
+        },
+        {
+          "id": "first",
+          "op": "triple_barrier",
+          "inputs": [
+            "price",
+            "high",
+            "low"
+          ],
+          "params": {
+            "horizon": 12,
+            "up": 1,
+            "down": 1
+          },
+          "x": 240,
+          "y": 73.0,
+          "name": "First hit"
+        }
+      ],
+      "outputs": [
+        {
+          "node": "first",
+          "name": "First barrier touched",
+          "band": 0,
+          "unit": "class"
+        }
+      ]
+    }
+  }
+]

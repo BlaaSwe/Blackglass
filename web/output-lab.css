@@ -1,0 +1,50 @@
+body:not([data-view="studio"]) #testOutputs { display: none; }
+#outputLab {
+  width: min(810px, calc(100vw - 24px));
+  max-width: calc(100vw - 24px);
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  padding: 0;
+  border-color: var(--control-line);
+}
+#outputLab header, #outputLab form, #outputLab section { padding: 9px 12px; }
+#outputLab header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#outputLab h2, #outputLab h3 { margin: 0; font: 600 14px var(--sans); }
+#outputLab form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 6px 10px;
+  background: var(--inset);
+  border-block: 1px solid var(--line);
+}
+#outputFields { display: flex; flex-wrap: wrap; gap: 6px 10px; }
+#outputLab label { margin: 0; font-size: 11px; }
+#outputFields input { width: 100%; }
+#outputFields label:has(input) { width: 110px; }
+#outputLab p { margin: 4px 0; color: var(--muted); font-size: 12px; }
+#outputLab form p { width: 100%; margin: 0; }
+#outputFormError:empty { display: none; }
+#outputLab #outputFormError { color: var(--short); }
+#outputLab .output-table { max-width: 100%; overflow-x: auto; }
+#outputChecks { width: 100%; margin: 6px 0 0; border-collapse: collapse; }
+#outputChecks th, #outputChecks td {
+  text-align: left;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line);
+  font-weight: normal;
+}
+#outputChecks thead th { color: var(--muted); font-size: 11px; }
+#outputChecks :is(td,th):not(:first-child) { white-space: nowrap; }
+#outputChecks small { display: block; color: var(--muted); font-size: 10px; }
+#outputChecks .output-tinted { border-left: 2px solid var(--output-color); }
+#outputChecks .output-future { color: var(--pending); }
+#outputChecks .output-empty { color: var(--warning); }
+#outputChecks .output-counts { font: 11px var(--mono); }
+#outputChecks button { font-size: 11px; }
+@media (max-width: 520px) {
+  #outputFields { width: 100%; }
+  #outputFields label:has(input) { flex: 1 1 84px; min-width: 0; }
+  #outputChecks th, #outputChecks td { padding-inline: 5px; }
+  #outputChecks th[scope="row"] { min-width: 105px; }
+}

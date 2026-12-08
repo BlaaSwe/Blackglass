@@ -1,0 +1,59 @@
+{
+  "study": "Synthetic demo target comparison",
+  "period_role": "walk-forward out-of-sample development",
+  "instrument": "BINANCE:USD-M:BTCUSDT",
+  "tape_sha256": "GENERATED_BY_DEMO_SETUP",
+  "train_start": "2024-01-01",
+  "folds": [
+    {
+      "fit": "2024-02-01",
+      "start": "2024-02-02",
+      "end": "2024-03-01"
+    },
+    {
+      "fit": "2024-03-01",
+      "start": "2024-03-02",
+      "end": "2024-04-01"
+    },
+    {
+      "fit": "2024-04-01",
+      "start": "2024-04-02",
+      "end": "2024-05-01"
+    },
+    {
+      "fit": "2024-05-01",
+      "start": "2024-05-02",
+      "end": "2024-06-01"
+    },
+    {
+      "fit": "2024-06-01",
+      "start": "2024-06-02",
+      "end": "2024-07-01"
+    }
+  ],
+  "features": [
+    "return_1h",
+    "distance",
+    "volatility_24h",
+    "volume_z24"
+  ],
+  "no_fit_node": "side",
+  "targets": {
+    "horizon_bars": 6,
+    "vol_window": 24,
+    "barrier_multiplier": 1.5,
+    "gaussian_radius": 3,
+    "gaussian_sigma": 1.5
+  },
+  "model": {
+    "ridge_lambda": 0.1,
+    "order_abs_prediction_quantile": 0.6,
+    "continuous_label_abs_quantile": 0.3333333333333333
+  },
+  "gap_hours": 24,
+  "execution_latency_ms": [
+    0,
+    3600000
+  ],
+  "minimum_acceptable_availability": "hourly candle finalization at the end of the bar; an ordering assumption where publication timestamps are absent"
+}

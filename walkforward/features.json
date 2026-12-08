@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "name": "Trailing price, volatility and volume features",
+  "nodes": [
+    {"id":"p","op":"source","params":{"field":"close"}},
+    {"id":"ema","op":"ema","inputs":["p"],"params":{"window":24}},
+    {"id":"distance","op":"pct","inputs":["p","ema"]},
+    {"id":"side","op":"threshold","inputs":["distance"],"params":{"band":0.5}},
+    {"id":"previous","op":"shift","inputs":["p"],"params":{"bars":-1}},
+    {"id":"return_1h","op":"pct","inputs":["p","previous"]},
+    {"id":"volatility_24h","op":"std","inputs":["return_1h"],"params":{"window":24}},
+    {"id":"volume","op":"source","params":{"field":"volume"}},
+    {"id":"volume_z24","op":"zscore","inputs":["volume"],"params":{"window":24}}
+  ],
+  "outputs": [
+    {"node":"return_1h","name":"One-hour traded return","unit":"%"},
+    {"node":"distance","name":"Distance to trailing EMA","unit":"%"},
+    {"node":"volatility_24h","name":"Trailing return volatility","unit":"%"},
+    {"node":"volume_z24","name":"Trailing volume z-score","unit":"z"},
+    {"node":"side","name":"Unfitted EMA comparator","unit":"side"}
+  ]
+}

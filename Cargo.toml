@@ -1,0 +1,20 @@
+[package]
+name = "btc-quant-lab"
+version = "0.1.0"
+edition = "2021"
+default-run = "btc-quant-lab"
+
+[[bin]]
+name = "btc-quant-lab"
+path = "src/main.rs"
+
+[[bin]]
+name = "quant-replay"
+path = "src/replay_cli.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+sha2 = "0.10"
+tiny_http = "0.12"
+parquet = { version = "58", default-features = false, features = ["zstd"] }

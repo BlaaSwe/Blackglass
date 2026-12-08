@@ -1,0 +1,30 @@
+#shareDialog {
+  width: min(28rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+  padding: 0;
+  border: 1px solid var(--line, #414346);
+  border-radius: 4px;
+  background: var(--panel, #17191b);
+  color: var(--text, #e0e1e2);
+}
+#shareDialog::backdrop { background: rgb(0 0 0 / 68%); }
+#shareDialog header, #shareDialog section { padding: .8rem 1rem; }
+#shareDialog header { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+#shareDialog h2, #shareDialog h3 { margin: 0; font: inherit; font-weight: 650; }
+#shareDialog h2 { font-size: 1rem; }
+#shareDialog h3, #shareDialog p { overflow-wrap: anywhere; }
+#shareDialog section { border-top: 1px solid var(--line, #36383b); }
+#shareDialog p, #shareDialog label { margin: .35rem 0 .55rem; font-size: .79rem; }
+#shareDialog .share-note { margin: .55rem 0 0; color: var(--muted, #a4a8ae); }
+#shareDialog [data-share="option"] { display: flex; gap: .4rem; align-items: center; }
+#shareDialog [data-share="option"] input { margin: 0; }
+#shareDialog [hidden] { display: none; }
+#shareDialog .share-file-label { display: block; font-weight: 650; }
+#shareFile { max-width: 100%; color: inherit; font: inherit; }
+#shareDialog [data-share="preview"] { margin-top: .8rem; }
+#shareDialog details { font-size: .79rem; }
+#shareDialog pre { overflow: auto; max-height: 15rem; margin: .4rem 0; }
+#shareDialog [data-share="apply"] { margin-top: .55rem; }
+#shareDialog [data-share="status"] { margin: 0; }
+#shareDialog [data-share="status"]:not(:empty) { padding: .5rem 1rem .75rem; }

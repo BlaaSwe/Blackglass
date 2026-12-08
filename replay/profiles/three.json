@@ -1,0 +1,14 @@
+{
+  "initial_equity": 10000,
+  "leverage": 3,
+  "margin_fraction": 1,
+  "fee_bps": 4,
+  "slippage_bps": 2,
+  "liquidation_fee_bps": 0,
+  "maintenance_margin_rate": 0.005,
+  "maintenance_amount": 0,
+  "take_profit_pct": null,
+  "stop_loss_pct": null,
+  "funding_mark_policy": "exact",
+  "end_policy": "close_at_end"
+}

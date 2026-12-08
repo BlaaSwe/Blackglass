@@ -1,0 +1,323 @@
+body[data-view="experiments"] :is(.market, .desk > .sectionhead, .workbar, .windowbar, #notice, .feed) {
+  display: none;
+}
+body[data-view="experiments"] .desk {
+  max-width: 1550px;
+  padding-top: clamp(20px, 3vw, 46px);
+}
+.study-workspace {
+  max-width: 100%;
+  min-width: 0;
+}
+.study-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 24px;
+}
+.study-heading h1 {
+  margin: 0;
+  font:
+    500 clamp(30px, 3vw, 42px) / 1.08 Georgia,
+    serif;
+  letter-spacing: -0.05em;
+}
+.study-heading p {
+  margin: 7px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.study-heading p span {
+  margin: 0 0.32em;
+}
+.study-picker {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+  border-block: 1px solid var(--line);
+  padding: 11px 0;
+}
+.study-picker > label,
+.study-settings legend,
+.study-schedule legend {
+  font-weight: 650;
+}
+.study-picker select {
+  max-width: 100%;
+  width: min(380px, 100%);
+  text-overflow: ellipsis;
+}
+.study-job-tools,
+.study-form-actions,
+.study-file-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.study-job-tools {
+  margin-left: auto;
+}
+.study-workspace :is(button, input, select) {
+  font-size: 13px;
+}
+.study-workspace button:focus-visible,
+.study-workspace select:focus-visible,
+.study-workspace input:focus-visible,
+.study-workspace summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.study-workspace input[aria-invalid="true"],
+.study-workspace select[aria-invalid="true"] {
+  border-color: var(--short);
+}
+#study-live:not(.study-notice) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  margin: 0;
+}
+#study-live.study-notice {
+  font-size: 13px;
+  color: var(--muted);
+  margin: 12px 0;
+}
+#study-live.study-problem,
+#study-errors {
+  color: var(--short);
+}
+#study-progress {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 13px;
+  margin: 14px 0;
+}
+#study-state {
+  font-weight: 650;
+}
+#study-counts {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--muted);
+}
+#study-meter {
+  width: clamp(85px, 15vw, 180px);
+  height: 7px;
+  accent-color: var(--accent);
+}
+#study-form {
+  margin-top: 22px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.study-config-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 16px 21px;
+  border-bottom: 1px solid var(--line);
+}
+.study-config-head h2 {
+  margin: 0;
+  font-size: 20px;
+  letter-spacing: -0.035em;
+  font-weight: 600;
+}
+#study-estimate {
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  margin-left: auto;
+}
+.study-config-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(230px, 1fr);
+}
+.study-settings,
+.study-schedule {
+  padding: 18px 22px 10px;
+  min-width: 0;
+}
+.study-schedule {
+  border-left: 1px solid var(--line);
+  background: var(--inset);
+}
+.study-workspace fieldset {
+  margin: 0 0 17px;
+  border: 0;
+  padding: 0;
+  min-width: 0;
+}
+.study-workspace legend {
+  margin-bottom: 8px;
+  padding: 0;
+  font-size: 14px;
+}
+.study-field {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  margin: 0 0 12px;
+}
+.study-field input,
+.study-field select {
+  font-weight: 400;
+  background: var(--inset);
+  width: 100%;
+}
+.study-target {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin: 6px 0;
+  padding: 4px 0;
+  cursor: pointer;
+}
+.study-target input {
+  accent-color: var(--accent);
+  height: 16px;
+  width: 16px;
+  margin: 2px 0 0;
+}
+.study-target b {
+  font-weight: 600;
+  font-size: 13px;
+}
+.study-target small {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 1px;
+}
+.study-hint,
+.study-meta,
+#study-fold-note {
+  color: var(--muted);
+  font-size: 12px;
+}
+.study-meta {
+  margin: 1px 0 12px;
+}
+.study-hint {
+  margin: 0 0 16px;
+  max-width: 55ch;
+}
+#study-values-hint {
+  margin-top: -6px;
+}
+.study-field-pair,
+.study-cost-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(75px, 1fr));
+  gap: 10px;
+}
+.study-cost-row {
+  grid-template-columns: repeat(2, minmax(65px, 1fr)) auto;
+  align-items: end;
+}
+.study-cost-row .study-remove {
+  margin-bottom: 12px;
+  font-size: 12px;
+}
+.study-schedule #study-workers {
+  max-width: 80px;
+}
+.study-fixed {
+  margin: 0 0 16px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.study-fixed summary {
+  color: var(--accent);
+  font-weight: 600;
+  cursor: pointer;
+}
+.study-fixed p {
+  margin: 6px 0;
+}
+.study-cost-note {
+  display: inline-block;
+  margin-left: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.study-form-actions {
+  padding: 14px 0 7px;
+  border-top: 1px solid var(--line);
+}
+#study-errors:not(:empty) {
+  padding: 0 0 12px;
+  font-size: 13px;
+}
+.study-file-actions {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+@media (max-width: 1030px) {
+  .study-job-tools {
+    margin-left: 0;
+  }
+}
+@media (max-width: 760px) {
+  body[data-view="experiments"] .desk {
+    padding: 16px 12px 24px;
+  }
+  .study-heading {
+    margin-bottom: 15px;
+  }
+  .study-heading h1 {
+    font-size: 31px;
+  }
+  .study-heading p {
+    font-size: 11px;
+  }
+  .study-picker {
+    gap: 6px;
+  }
+  .study-picker > select {
+    width: calc(100% - 44px);
+    flex: 1 1 77%;
+  }
+  .study-picker > button,
+  .study-job-tools button {
+    min-height: 34px;
+  }
+  .study-job-tools {
+    gap: 6px;
+  }
+  .study-config-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .study-schedule {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+  .study-settings,
+  .study-schedule,
+  .study-config-head {
+    padding: 13px;
+  }
+  .study-form-actions {
+    padding: 12px 0;
+  }
+  #study-progress {
+    gap: 7px;
+  }
+  #study-counts {
+    font-size: 11px;
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "name": "Starter 3 · Target timing and execution",
+  "workers": 2,
+  "fold_start": "2024-02-02",
+  "fold_end": "2024-04-01",
+  "grid": {
+    "targets": ["forward_log", "first_hit", "lowpass_change"],
+    "horizons": [6],
+    "leverage": [1, 2],
+    "costs": [{"fee_bps": 4, "slippage_bps": 2}],
+    "latency_ms": [0, 3600000]
+  }
+}

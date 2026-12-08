@@ -1,0 +1,501 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#101419" />
+    <title>Blackglass</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/lab.css" />
+    <link rel="stylesheet" href="/graph.css" />
+    <link rel="stylesheet" href="/analysis.css" />
+    <link rel="stylesheet" href="/compare.css" />
+    <link rel="stylesheet" href="/workshop.css" />
+    <link rel="stylesheet" href="/layout.css" />
+    <link rel="stylesheet" href="/studies.css" />
+    <link rel="stylesheet" href="/study-results.css" />
+    <link rel="stylesheet" href="/workbench.css" />
+    <link rel="stylesheet" href="/pane-grid.css" />
+    <link rel="stylesheet" href="/backtest-chart.css" />
+    <link rel="stylesheet" href="/backtest.css" />
+    <link rel="stylesheet" href="/share.css" />
+    <link rel="stylesheet" href="/explore.css" />
+    <link rel="stylesheet" href="/output-lab.css" />
+    <script defer src="/output-style.js"></script>
+    <script defer src="/graph.js"></script>
+    <script defer src="/chart-axes.js"></script>
+    <script defer src="/analysis.js"></script>
+    <script defer src="/compare.js"></script>
+    <script defer src="/legacy.js"></script>
+    <script defer src="/workshop.js"></script>
+    <script defer src="/layout.js"></script>
+    <script defer src="/pane-grid.js"></script>
+    <script defer src="/workspace-charts.js"></script>
+    <script defer src="/preview.js"></script>
+    <script defer src="/study-form.js"></script>
+    <script defer src="/study-results.js"></script>
+    <script defer src="/studies.js"></script>
+    <script defer src="/backtest-chart.js"></script>
+    <script defer src="/backtest-sweep.js"></script>
+    <script defer src="/backtest.js"></script>
+    <script defer src="/share-bundle.js"></script>
+    <script defer src="/share-ui.js"></script>
+    <script defer src="/explore.js"></script>
+    <script defer src="/output-recipes.js"></script>
+    <script defer src="/output-lab.js"></script>
+    <script defer src="/app.js"></script>
+  </head>
+  <body data-view="studio">
+    <svg class="symbols" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <symbol id="i-studio" viewBox="0 0 24 24">
+          <rect x="3" y="4" width="6" height="6" rx="1" />
+          <rect x="15" y="14" width="6" height="6" rx="1" />
+          <path d="M9 7h3a3 3 0 0 1 3 3v4M7 10v7h8" />
+        </symbol>
+        <symbol id="i-results" viewBox="0 0 24 24">
+          <path d="M3 19V5m0 14h18M5 14l4-4 3 2 6-7" />
+          <path d="M16 5h3v3" />
+        </symbol>
+        <symbol id="i-sweeps" viewBox="0 0 24 24">
+          <path d="M4 6h16M4 12h16M4 18h16" />
+          <circle cx="9" cy="6" r="2" />
+          <circle cx="16" cy="12" r="2" />
+          <circle cx="8" cy="18" r="2" />
+        </symbol>
+        <symbol id="i-compare" viewBox="0 0 24 24">
+          <path d="M3 18h18M5 14l4-7 4 5 5-7M5 15l4-2 4 3 6-5" />
+        </symbol>
+        <symbol id="i-history" viewBox="0 0 24 24">
+          <path d="M3 10a9 9 0 1 1 1.6 7.5M3 4v6h6m3-4v6l4 2" />
+        </symbol>
+        <symbol id="i-workshop" viewBox="0 0 24 24">
+          <path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3ZM4.4 7.8 12 12l7.6-4.2M12 12v8.4" />
+        </symbol>
+        <symbol id="i-automation" viewBox="0 0 24 24">
+          <path d="m7 7-5 5 5 5m10-10 5 5-5 5m-4-13-2 16" />
+        </symbol>
+        <symbol id="i-feed" viewBox="0 0 24 24"><path d="M2 12h5l3-7 4 14 3-7h5" /></symbol>
+        <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></symbol>
+        <symbol id="i-branch" viewBox="0 0 24 24">
+          <circle cx="6" cy="5" r="2" />
+          <circle cx="6" cy="19" r="2" />
+          <circle cx="18" cy="7" r="2" />
+          <path d="M6 7v10m1-5h4a7 7 0 0 0 7-3" />
+        </symbol>
+        <symbol id="i-run" viewBox="0 0 24 24">
+          <path d="m8 4 12 8-12 8Z" fill="currentColor" stroke="none" />
+        </symbol>
+        <symbol id="i-save" viewBox="0 0 24 24"><path d="M4 3h13l3 3v15H4zM8 3v6h8V3M8 20v-6h8v6" /></symbol>
+        <symbol id="i-menu" viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h14" /></symbol>
+        <symbol id="i-split" viewBox="0 0 24 24">
+          <rect x="3" y="4" width="18" height="16" rx="2" />
+          <path d="M12 4v16" />
+        </symbol>
+        <symbol id="i-calendar" viewBox="0 0 24 24">
+          <rect x="3" y="5" width="18" height="16" rx="2" />
+          <path d="M7 3v4m10-4v4M3 10h18" />
+        </symbol>
+        <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m8 10 4 4 4-4" /></symbol>
+      </defs>
+    </svg>
+    <aside class="rail" aria-label="Workspace navigation">
+      <div class="rail-head">
+        <span class="lab-name">Blackglass</span>
+        <button id="railToggle" type="button" aria-label="Collapse navigation"
+          title="Collapse navigation" aria-expanded="true">‹</button>
+      </div>
+      <button id="mobileViews" type="button" aria-expanded="false" aria-controls="viewNavigation">
+        <svg class="icon" aria-hidden="true"><use href="#i-menu"></use></svg><span>Views</span><strong id="mobileViewName">Graph studio</strong>
+      </button>
+      <nav class="tabs" id="viewNavigation" aria-label="Lab views">
+        <div class="nav-group">
+          <p>Workspace</p>
+          <button data-tab="studio" title="Graph studio" aria-current="page">
+            <svg class="icon" aria-hidden="true"><use href="#i-studio"></use></svg
+            ><span>Graph studio</span></button
+          ><button data-tab="results" title="Signal replay">
+            <svg class="icon" aria-hidden="true"><use href="#i-results"></use></svg
+            ><span>Signal replay</span></button
+          ><button data-tab="workshop" title="Node workshop">
+            <svg class="icon" aria-hidden="true"><use href="#i-workshop"></use></svg
+            ><span>Node workshop</span>
+          </button>
+          <button data-tab="backtest" title="Backtest">
+            <svg class="icon" aria-hidden="true"><use href="#i-run"></use></svg><span>Backtest</span>
+          </button>
+          <button data-tab="experiments" title="Experiments">
+            <svg class="icon" aria-hidden="true"><use href="#i-branch"></use></svg><span>Experiments</span>
+          </button>
+          <div id="workspaceLinks"></div>
+        </div>
+        <details id="moreViews">
+          <summary aria-label="More tools" title="More tools"><svg class="icon" aria-hidden="true"><use href="#i-menu"></use></svg><span>More tools</span><svg class="icon nav-chevron" aria-hidden="true"><use href="#i-chevron"></use></svg></summary>
+          <div class="nav-group">
+          <button data-tab="sweeps" title="Parameter sweeps">
+            <svg class="icon" aria-hidden="true"><use href="#i-sweeps"></use></svg
+            ><span>Parameter sweeps</span></button
+          ><button data-tab="compare" title="Compare runs">
+            <svg class="icon" aria-hidden="true"><use href="#i-compare"></use></svg
+            ><span>Compare runs</span></button
+          ><button data-tab="history" title="Run history">
+            <svg class="icon" aria-hidden="true"><use href="#i-history"></use></svg><span>Run history</span>
+          </button>
+          <button data-tab="automation" title="AI &amp; API">
+            <svg class="icon" aria-hidden="true"><use href="#i-automation"></use></svg
+            ><span>AI &amp; API</span>
+          </button>
+          </div>
+        </details>
+      </nav>
+      <details class="feed">
+        <summary title="Market data and refresh">
+          <svg class="icon" aria-hidden="true"><use href="#i-feed"></use></svg
+          ><span class="feed-name">Market data</span
+          ><span class="service"><i id="serviceDot"></i><span id="serviceState">Connecting</span></span>
+        </summary>
+        <div class="connections">
+          <button id="refresh" title="Fetch newly closed BTC candles">Refresh data</button
+          ><label for="autoRefresh">Automatic refresh</label
+          ><select id="autoRefresh">
+            <option value="0">Off</option>
+            <option value="60">Every minute</option>
+            <option value="300">Every 5 min</option>
+          </select>
+        </div>
+      </details>
+    </aside>
+    <main>
+      <header class="market" aria-label="BTC market and dataset summary">
+        <div class="instrument">
+          <div class="instrument-name">
+            <div class="symbol">BTC<span>/</span>USDT</div>
+            <span class="eyebrow" id="market-source-label">Binance spot</span>
+          </div>
+          <span class="market-interval" title="Hourly candles">1h</span>
+        </div>
+        <div class="quote">
+          <span class="eyebrow">Last close · USDT</span>
+          <div><b id="lastClose">—</b> <span id="change24"></span></div>
+        </div>
+        <figure class="spark">
+          <svg
+            id="spark"
+            viewBox="0 0 170 44"
+            role="img"
+            aria-label="Last seven days of BTC closing prices"
+          ></svg>
+          <figcaption>7 days</figcaption>
+        </figure>
+        <div class="market-meta">
+          <div><span class="eyebrow">Last candle · UTC</span><b id="lastCandle">—</b></div>
+          <div><span class="eyebrow">Archive coverage</span><b id="coverage">—</b></div>
+        </div>
+      </header>
+      <div class="desk">
+        <div class="desk-commands">
+        <header class="sectionhead">
+          <div data-for="studio"><h1>Graph studio</h1></div>
+          <div data-for="results">
+            <h1>Signal replay</h1>
+            <p id="provenance"></p>
+          </div>
+          <div data-for="workshop">
+            <h1>Node workshop</h1>
+          </div>
+          <div data-for="sweeps">
+            <h1>Parameter sweeps</h1>
+          </div>
+          <div data-for="compare">
+            <h1>Compare runs</h1>
+          </div>
+          <div data-for="history">
+            <h1>Run history</h1>
+          </div>
+          <div data-for="automation">
+            <h1>AI &amp; API</h1>
+          </div>
+          <button id="livePreview" data-for="results" hidden>Return to current graph</button>
+          <button id="reloadRuns" data-for="history">Reload history</button>
+          <a class="button" data-for="automation" href="/openapi.json" target="_blank" rel="noopener"
+            >OpenAPI schema ↗</a
+          >
+        </header>
+        <div class="workbar">
+          <label class="picker-wrap"
+            ><span class="eyebrow">Graph</span
+            ><select id="picker" aria-label="Open template or saved experiment">
+              <option>Loading…</option>
+            </select></label
+          >
+          <div class="work-actions">
+            <button type="button" id="exploreExamples" aria-haspopup="dialog" disabled>Examples</button>
+            <button type="button" id="testOutputs" aria-haspopup="dialog" disabled>Signals &amp; targets</button>
+            <button id="undo" aria-label="Undo graph edit" title="Undo graph edit (Ctrl+Z)" disabled>↶</button
+            ><button id="redo" aria-label="Redo graph edit" title="Redo graph edit (Ctrl+Shift+Z)" disabled>
+              ↷
+            </button>
+            <details class="actions-menu">
+              <summary title="Graph actions">
+                <svg class="icon" aria-hidden="true"><use href="#i-menu"></use></svg><span>Actions</span
+                ><svg class="icon" aria-hidden="true"><use href="#i-chevron"></use></svg>
+              </summary>
+              <div>
+                <button id="blank">New graph</button><button id="branch">Add branch</button
+                ><button id="fork">Fork graph</button>
+                <button id="newCustomNode" type="button" aria-label="New custom node">New custom node</button>
+                <button id="run">Record run</button>
+                <button id="import">Import graph JSON</button><button id="export">Export graph JSON</button>
+              </div>
+            </details>
+            <input id="importFile" type="file" accept=".json,application/json" hidden />
+          </div>
+          <span class="grow"></span>
+          <div class="work-commit">
+            <small id="rev">Draft</small>
+            <button id="shareStrategy" type="button" aria-haspopup="dialog">Share or import</button>
+            <button id="save" aria-label="Save revision">
+              <svg class="icon" aria-hidden="true"><use href="#i-save"></use></svg>Save<span class="save-suffix"> revision</span>
+            </button>
+            <button id="openBacktest" class="primary" type="button" title="Backtest this graph">Backtest</button>
+          </div>
+        </div>
+        </div>
+        <div class="windowbar">
+          <label
+            ><svg class="icon" aria-hidden="true"><use href="#i-calendar"></use></svg>Window
+            <select id="range">
+              <option value="2">2 days</option>
+              <option value="14" selected>14 days</option>
+              <option value="90">90 days</option>
+              <option value="365">1 year</option>
+              <option value="0">Full archive</option>
+              <option value="custom">Custom dates</option>
+            </select></label
+          >
+          <div id="dates" hidden>
+            <label>From <input id="start" type="date" /></label
+            ><label>Through <input id="end" type="date" /></label>
+          </div>
+          <span id="windowText"></span><span class="grow"></span>
+          <span id="previewState" role="status">Loading archive…</span>
+          <div id="layoutTools"></div>
+          <button id="split" aria-pressed="false">
+            <svg class="icon" aria-hidden="true"><use href="#i-split"></use></svg>Split view
+          </button>
+        </div>
+        <div id="notice" role="status" hidden></div>
+        <section id="studio" class="view">
+          <div id="studioGrid">
+            <div id="editor"></div>
+            <div id="studioCharts" hidden></div>
+          </div>
+          <div class="footline">
+            <button id="seeResults" class="text-btn">Open signal replay →</button>
+          </div>
+        </section>
+        <section id="results" class="view" hidden>
+          <div id="replayLayoutTools"></div>
+          <div id="replayGrid"><div id="charts"></div></div>
+        </section>
+        <section id="workshop" class="view" hidden><div id="workshopHost"></div></section>
+        <section id="backtest" class="view" hidden aria-label="Graph backtest"></section>
+        <section id="experiments" class="view study-workspace" hidden aria-labelledby="study-title">
+          <header class="study-heading">
+            <div><h1 id="study-title">Experiments</h1><p id="study-source-label">BTCUSDT perpetual <span>·</span> Binance USD-M <span>·</span> Hourly UTC</p></div>
+            <button type="button" class="primary" id="study-new"><svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>New study</button>
+          </header>
+          <div class="study-picker">
+            <label for="study-selector">Study</label><select id="study-selector"><option value="">Loading studies…</option></select>
+            <button type="button" id="study-refresh" title="Refresh study list">Refresh list</button>
+            <div class="study-job-tools" hidden>
+              <button type="button" id="study-duplicate">Duplicate setup</button><button type="button" id="study-export">Export setup</button>
+            </div>
+          </div>
+          <p id="study-live" role="status" aria-live="polite" aria-atomic="true"></p>
+          <div id="study-progress" hidden>
+            <strong id="study-state"></strong><span id="study-counts"></span>
+            <progress id="study-meter" aria-label="Study progress" max="1" value="0"></progress>
+            <button type="button" id="study-cancel" hidden>Cancel study</button>
+            <button type="button" id="study-resume" hidden>Resume study</button>
+          </div>
+          <form id="study-form" novalidate hidden>
+            <div class="study-config-head"><h2>Study setup</h2><span id="study-estimate" role="status"></span>
+              <button type="button" id="study-import">Import setup</button><input type="file" id="study-import-file" accept=".json,application/json" hidden />
+            </div>
+            <div class="study-config-grid">
+              <div class="study-settings">
+                <label class="study-field">Research preset<select id="study-preset"></select></label>
+                <label class="study-field">Study name<input id="study-name" maxlength="120" required /></label>
+                <fieldset><legend>Prediction targets</legend>
+                  <label class="study-target"><input type="checkbox" name="study-target" value="forward_log" /><span><b>Forward log return</b><small>Mark-price change over the selected horizon.</small></span></label>
+                  <label class="study-target"><input type="checkbox" name="study-target" value="first_hit" /><span><b>First barrier hit</b><small>Which volatility-scaled price barrier is reached first.</small></span></label>
+                  <label class="study-target"><input type="checkbox" name="study-target" value="lowpass_change" /><span><b>Low-pass change</b><small id="study-lowpass-note">Change in the smoothed mark. The label matures three hours beyond the horizon.</small></span></label>
+                </fieldset>
+                <label class="study-field">Horizons (hours)<input id="study-horizons" aria-describedby="study-values-hint" required /></label>
+                <p class="study-hint" id="study-values-hint">Separate multiple values with commas.</p>
+                <fieldset><legend>Execution assumptions</legend>
+                  <div class="study-field-pair">
+                    <label class="study-field">Isolated leverage (×)<input id="study-leverage" required /></label>
+                    <label class="study-field">Decision delay (minutes)<input id="study-delay" required /></label>
+                  </div>
+                  <div id="study-costs"></div><button type="button" id="study-add-cost">Add cost scenario</button>
+                  <small class="study-cost-note">Per fill, in basis points.</small>
+                </fieldset>
+              </div>
+              <div class="study-schedule">
+                <fieldset><legend>Walk-forward period</legend>
+                  <p class="study-meta" id="study-coverage">Development data · January–June 2024</p>
+                  <label class="study-field">First fold starts<select id="study-from"></select></label>
+                  <label class="study-field">Last fold ends (exclusive)<select id="study-to"></select></label>
+                  <output id="study-fold-note"></output>
+                  <p class="study-hint" id="study-gap-hint">Choose consecutive published folds. Each fit uses an expanding training window and a 24-hour gap.</p>
+                </fieldset>
+                <label class="study-field">Replay workers<input id="study-workers" inputmode="numeric" required /></label>
+                <p class="study-hint">Fills use observed hourly opens. Each fold starts in cash and closes its position at the end.</p>
+                <details class="study-fixed"><summary>Fixed research inputs</summary>
+                  <p id="study-input-note"></p><p id="study-feature-note"></p>
+                </details>
+                <div id="study-errors" role="status" aria-atomic="true"></div>
+                <div class="study-form-actions"><button type="submit" class="primary" id="study-run">Run study</button><button type="button" id="study-validate">Validate setup</button><button type="button" id="study-export-draft">Export setup</button></div>
+              </div>
+            </div>
+          </form>
+          <div id="study-results-host"></div>
+          <div class="study-file-actions" id="study-files" hidden>
+            <button type="button" id="study-save-index">Export result index</button>
+            <button type="button" id="study-save-manifest">Export manifest</button>
+          </div>
+        </section>
+        <section id="sweeps" class="view" hidden>
+          <div class="surface">
+            <a class="button" href="#backtest/sweep">Backtest parameter search</a>
+            <div id="axes"></div>
+            <div class="buttonrow">
+              <button id="secondAxis">Add second parameter</button
+              ><button class="primary" id="sweep">Run sweep</button
+              ><button id="stopSweep" disabled>Stop after this case</button
+              ><span id="sweepProgress" aria-live="polite"></span>
+            </div>
+          </div>
+          <div id="sweepTable"></div>
+        </section>
+        <section id="compare" class="view" hidden><div id="compareHost"></div></section>
+        <section id="history" class="view" hidden><div id="historyTable"></div></section>
+        <section id="automation" class="view" hidden>
+          <article class="surface" aria-labelledby="agent-connection-heading">
+            <h2 id="agent-connection-heading">Connect a local MCP client</h2>
+            <p>Keep this local server running during the session.</p>
+            <label for="agentClient">Client configuration</label>
+            <select id="agentClient"><option value="codex">Codex · TOML</option><option value="claude">Claude Code · JSON</option></select>
+            <p id="agentConfigHelp"></p>
+            <pre id="mcpExample"></pre>
+            <button type="button" id="copyMcp" disabled>Copy configuration</button>
+            <details class="agent-diagnostic"><summary>Start the lab and check the connection</summary>
+              <p>Local PowerShell · checks the stdio bridge and research catalog.</p>
+              <pre id="agentCheck"></pre><button type="button" id="copyAgentCheck" disabled>Copy connection check</button>
+              <p id="agentConnectionStatus" role="status"></p>
+            </details>
+          </article>
+          <div class="api-grid">
+            <article class="surface" aria-labelledby="evidence-agent-heading">
+              <h2 id="evidence-agent-heading">Inspect a saved study</h2>
+              <label for="agentStudy">Completed study</label> <select id="agentStudy"></select>
+              <pre id="evidenceMcpExample"></pre>
+              <button type="button" id="copyEvidenceMcp">Copy inspection prompt</button>
+            </article>
+            <article class="surface" aria-labelledby="study-agent-heading">
+              <h2 id="study-agent-heading">Run a new study</h2>
+              <pre id="studyMcpExample"></pre>
+              <div class="buttonrow">
+                <button id="copyStudyMcp" type="button">Copy launch prompt</button>
+                <a class="button" href="#experiments">Open Experiments</a>
+              </div>
+            </article>
+          </div>
+          <details class="surface"><summary>Graph tools and terminal commands</summary>
+            <p>Spot graph evaluation · run from the project directory.</p>
+            <pre id="cliExample"></pre><button id="copyCli">Copy graph commands</button>
+          </details>
+          <article class="surface">
+            <h2>Operator catalog</h2>
+            <div id="catalogTable"></div>
+          </article>
+        </section>
+      </div>
+    </main>
+    <dialog id="outputLab" aria-labelledby="outputTitle">
+      <header>
+        <h2 id="outputTitle">Signals &amp; targets</h2>
+        <button type="button" id="outputClose">Close</button>
+      </header>
+      <form id="outputForm" novalidate>
+        <label>Recipe <select id="outputRecipe" aria-describedby="outputDescription"></select></label>
+        <div id="outputFields"></div>
+        <button type="submit" class="primary" id="outputAdd">Add to graph</button>
+        <p id="outputDescription"></p>
+        <p id="outputFormError" role="status"></p>
+      </form>
+      <section aria-labelledby="outputChecksTitle">
+        <h3 id="outputChecksTitle">Current outputs</h3>
+        <p id="outputStatus" role="status" aria-atomic="true"></p>
+        <div class="output-table">
+          <table id="outputChecks" hidden>
+            <thead>
+              <tr><th scope="col">Output</th><th scope="col">Availability</th><th scope="col">Coverage</th>
+                <th scope="col"><abbr title="Positive, neutral and negative counts">+ / 0 / −</abbr></th>
+                <th scope="col">Chart</th></tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+    </dialog>
+    <dialog id="exploreDialog" aria-labelledby="exploreTitle">
+      <header class="ex-head"><h2 id="exploreTitle">Explore examples</h2><button type="button" id="closeExamples">Close</button></header>
+      <div class="ex-body">
+        <div id="exampleChoices" role="group" aria-label="Starter graphs"></div>
+        <section class="ex-preview" aria-labelledby="exampleName">
+          <header><h3 id="exampleName"></h3><span id="exampleSize"></span></header>
+          <p id="exampleDescription"></p>
+          <div class="ex-figure">
+            <div class="ex-chart-key"><span>BTC/USDT spot · 1h</span><div id="exampleLegend"></div></div>
+            <svg id="examplePlot" role="img" aria-label="BTC hourly close and indicator preview" viewBox="0 0 520 156"></svg>
+            <small id="exampleStatus" role="status"></small>
+          </div>
+          <div class="ex-controls">
+            <label for="exampleWindow" id="exampleParam"></label>
+            <input id="exampleWindow" type="range" min="2" max="48" step="1" value="12" />
+            <output id="exampleValue" for="exampleWindow">12 h</output>
+            <button type="button" id="resetExample">Reset</button>
+          </div>
+          <footer><button type="button" class="primary" id="openExample">Open editable copy</button></footer>
+        </section>
+      </div>
+    </dialog>
+    <dialog id="starterDialog" aria-labelledby="starterTitle">
+      <form method="dialog">
+        <h2 id="starterTitle">Open starter example?</h2>
+        <p id="starterMessage"></p>
+        <div class="buttonrow">
+          <button value="keep" autofocus>Keep my draft</button>
+          <button value="open">Replace draft</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="branchDialog">
+      <form method="dialog">
+        <h2>Add a graph as a branch</h2>
+        <p>Matching market inputs are shared.</p>
+        <label
+          >Source graph
+          <select id="branchPicker"></select
+        ></label>
+        <div class="buttonrow">
+          <button value="cancel">Cancel</button><button class="primary" value="insert">Insert branch</button>
+        </div>
+      </form>
+    </dialog>
+  </body>
+</html>

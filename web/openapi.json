@@ -1,0 +1,6179 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Blackglass local API",
+    "version": "1.0.0",
+    "description": "Local node-graph research over archived Binance BTCUSDT hourly spot OHLCV. The local process binds to 127.0.0.1. All writes require application/json and browser writes must have the same HTTP origin as the service. Graph limits apply before the service publishes a new immutable run. Stored results remain readable after data refreshes. The /api/research routes run pinned walk-forward studies on the separate Binance BTCUSDT USD-M perpetual tape. Every research POST requires an explicit matching Origin."
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:{port}",
+      "variables": {
+        "port": {
+          "default": "8765"
+        }
+      }
+    }
+  ],
+  "paths": {
+    "/api/research/catalog": {
+      "get": {
+        "operationId": "researchCatalog",
+        "summary": "Read the development study catalog.",
+        "description": "Returns published UTC fold boundaries, editable defaults, allowed targets, limits and pinned input fingerprints.",
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchCatalog"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/ResearchError403"
+          },
+          "500": {
+            "$ref": "#/components/responses/ResearchError500"
+          },
+          "503": {
+            "$ref": "#/components/responses/ResearchError503"
+          }
+        }
+      }
+    },
+    "/api/research/validate": {
+      "post": {
+        "operationId": "researchValidate",
+        "summary": "Validate a study draft.",
+        "description": "Resolves the chosen fold range and grid against pinned local inputs. Validation uses disposable job storage. Counts and proposals reveal duplicate trials before launch.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ResearchOrigin"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResearchConfig"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchValidation"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ResearchError400"
+          },
+          "403": {
+            "$ref": "#/components/responses/ResearchError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/ResearchError404"
+          },
+          "413": {
+            "$ref": "#/components/responses/ResearchError413"
+          },
+          "415": {
+            "$ref": "#/components/responses/ResearchError415"
+          },
+          "429": {
+            "$ref": "#/components/responses/ResearchError429"
+          },
+          "500": {
+            "$ref": "#/components/responses/ResearchError500"
+          },
+          "503": {
+            "$ref": "#/components/responses/ResearchError503"
+          },
+          "504": {
+            "$ref": "#/components/responses/ResearchError504"
+          }
+        }
+      }
+    },
+    "/api/research/jobs": {
+      "get": {
+        "operationId": "researchJobs",
+        "summary": "List compact job progress.",
+        "description": "Newest first. Poll with the list ETag to avoid retransmitting unchanged progress.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ResearchIfNoneMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchJobList"
+                }
+              }
+            },
+            "headers": {
+              "X-Content-SHA256": {
+                "$ref": "#/components/headers/ResearchContentHash"
+              },
+              "ETag": {
+                "$ref": "#/components/headers/ResearchETag"
+              }
+            }
+          },
+          "304": {
+            "$ref": "#/components/responses/ResearchUnchanged"
+          },
+          "403": {
+            "$ref": "#/components/responses/ResearchError403"
+          },
+          "500": {
+            "$ref": "#/components/responses/ResearchError500"
+          },
+          "503": {
+            "$ref": "#/components/responses/ResearchError503"
+          }
+        }
+      },
+      "post": {
+        "operationId": "researchLaunch",
+        "summary": "Launch a research job.",
+        "description": "Supply request_key to recover an admitted job across client and server restarts. Repeating the normalized request and key returns the original job. A changed request under the same key returns 409. An omitted or fresh key starts a separate job. Poll the returned job_id.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ResearchOrigin"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResearchLaunch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Current status and job ID. A keyed response also reports the admission decision.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ResearchError400"
+          },
+          "403": {
+            "$ref": "#/components/responses/ResearchError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/ResearchError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/ResearchError409"
+          },
+          "413": {
+            "$ref": "#/components/responses/ResearchError413"
+          },
+          "415": {
+            "$ref": "#/components/responses/ResearchError415"
+          },
+          "429": {
+            "$ref": "#/components/responses/ResearchError429"
+          },
+          "500": {
+            "$ref": "#/components/responses/ResearchError500"
+          },
+          "503": {
+            "$ref": "#/components/responses/ResearchError503"
+          },
+          "504": {
+            "$ref": "#/components/responses/ResearchError504"
+          }
+        }
+      }
+    },
+    "/api/research/jobs/{job_id}": {
+      "get": {
+        "operationId": "researchStatus",
+        "summary": "Read compact job progress.",
+        "description": "Returns attempt, timestamps and trial counts. A terminated writer with a running checkpoint is reported as interrupted. Completed publications expose results_sha256.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ResearchJobId"
+          },
+          {
+            "$ref": "#/components/parameters/ResearchIfNoneMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchStatus"
+                }
+              }
+            },
+            "headers": {
+              "X-Content-SHA256": {
+                "$ref": "#/components/headers/ResearchContentHash"
+              },
+              "ETag": {
+                "$ref": "#/components/headers/ResearchETag"
+              }
+            }
+          },
+          "304": {
+            "$ref": "#/components/responses/ResearchUnchanged"
+          },
+          "400": {
+            "$ref": "#/components/responses/ResearchError400"
+          },
+          "403": {
+            "$ref": "#/components/responses/ResearchError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/ResearchError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/ResearchError409"
+          },
+          "500": {
+            "$ref": "#/components/responses/ResearchError500"
+          },
+          "503": {
+            "$ref": "#/components/responses/ResearchError503"
+          }
+        }
+      }
+    },
+    "/api/research/jobs/{job_id}/config": {
+      "get": {
+        "operationId": "researchConfig",
+        "summary": "Recover an editable study draft.",
+        "description": "The returned draft can be exported, edited or posted unchanged to launch a duplicate. Historical jobs must match the published inputs and have contiguous published folds.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ResearchJobId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchConfig"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ResearchError400"
+          },
+          "403": {
+            "$ref": "#/components/responses/ResearchError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/ResearchError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/ResearchError409"
+          },
+          "500": {
+            "$ref": "#/components/responses/ResearchError500"
+          },
+          "503": {
+            "$ref": "#/components/responses/ResearchError503"
+          },
+          "504": {
+            "$ref": "#/components/responses/ResearchError504"
+          }
+        }
+      }
+    },
+    "/api/research/jobs/{job_id}/manifest": {
+      "get": {
+        "operationId": "researchManifest",
+        "summary": "Inspect a verified frozen study plan.",
+        "description": "Returns the checksummed plan and rechecks its namespaced spec ID. Pins, source hashes and runtime versions identify the inputs to this job.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ResearchJobId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchManifest"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ResearchError400"
+          },
+          "403": {
+            "$ref": "#/components/responses/ResearchError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/ResearchError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/ResearchError409"
+          },
+          "500": {
+            "$ref": "#/components/responses/ResearchError500"
+          },
+          "503": {
+            "$ref": "#/components/responses/ResearchError503"
+          }
+        }
+      }
+    },
+    "/api/research/jobs/{job_id}/results": {
+      "get": {
+        "operationId": "researchResults",
+        "summary": "Read the verified summary index.",
+        "description": "Queued and running attempts return 409. Successful terminal publications return their original bytes after SHA-256 verification against job.results_sha256. Stopped attempts expose their checked progress where available. Retrieve individual ledgers separately.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ResearchJobId"
+          },
+          {
+            "$ref": "#/components/parameters/ResearchIfNoneMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchResults"
+                }
+              }
+            },
+            "headers": {
+              "X-Content-SHA256": {
+                "$ref": "#/components/headers/ResearchContentHash"
+              },
+              "ETag": {
+                "$ref": "#/components/headers/ResearchETag"
+              }
+            }
+          },
+          "304": {
+            "$ref": "#/components/responses/ResearchUnchanged"
+          },
+          "400": {
+            "$ref": "#/components/responses/ResearchError400"
+          },
+          "403": {
+            "$ref": "#/components/responses/ResearchError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/ResearchError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/ResearchError409"
+          },
+          "500": {
+            "$ref": "#/components/responses/ResearchError500"
+          },
+          "503": {
+            "$ref": "#/components/responses/ResearchError503"
+          }
+        }
+      }
+    },
+    "/api/research/jobs/{job_id}/ledger/{replay_id}": {
+      "get": {
+        "operationId": "researchLedger",
+        "summary": "Retrieve one verified execution ledger.",
+        "description": "Available for a completed replay in a stopped job. The runner regenerates the selected replay and verifies the native ledger commitment and summary. The server verifies its membership before delivery and retains the most recent verified ledger. Maximum delivered size is 16 MiB.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ResearchJobId"
+          },
+          {
+            "$ref": "#/components/parameters/ResearchReplayId"
+          },
+          {
+            "$ref": "#/components/parameters/ResearchIfNoneMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchLedger"
+                }
+              }
+            },
+            "headers": {
+              "X-Content-SHA256": {
+                "$ref": "#/components/headers/ResearchContentHash"
+              },
+              "ETag": {
+                "$ref": "#/components/headers/ResearchETag"
+              }
+            }
+          },
+          "304": {
+            "$ref": "#/components/responses/ResearchUnchanged"
+          },
+          "400": {
+            "$ref": "#/components/responses/ResearchError400"
+          },
+          "403": {
+            "$ref": "#/components/responses/ResearchError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/ResearchError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/ResearchError409"
+          },
+          "429": {
+            "$ref": "#/components/responses/ResearchError429"
+          },
+          "500": {
+            "$ref": "#/components/responses/ResearchError500"
+          },
+          "503": {
+            "$ref": "#/components/responses/ResearchError503"
+          },
+          "504": {
+            "$ref": "#/components/responses/ResearchError504"
+          }
+        }
+      }
+    },
+    "/api/research/jobs/{job_id}/fill-comparison/{replay_id}": {
+      "get": {
+        "operationId": "researchFillComparison",
+        "summary": "Compare the published next-open fills with historical BTCUSDT perpetual quotes.",
+        "description": "Reprices each decision-driven entry or exit using its published quantity. Provides the quote revision, covered UTC intervals, a leg index into the verified ledger and hourly perpetual mark closes. Quote times are microseconds, decision and next-open times are milliseconds. Funding and account P&L belong to the published ledger.",
+        "parameters": [
+          {"$ref": "#/components/parameters/ResearchJobId"},
+          {"$ref": "#/components/parameters/ResearchReplayId"}
+        ],
+        "responses": {
+          "200": {
+            "description": "Verified trial and quote comparison.",
+            "headers": {"X-Content-SHA256": {"$ref": "#/components/headers/ResearchContentHash"}},
+            "content": {"application/json": {"schema": {
+              "type": "object",
+              "required": ["schema_version","trial_id","replay_id","results_sha256","ledger_sha256","quote_source","bars","rows"],
+              "properties": {
+                "quote_source": {"type":"object","required":["label","status","revision","intervals"]},
+                "bars": {"type":"array","description":"Pairs of close_ms and perpetual mark_close in USDT."},
+                "rows": {"type":"array","items":{"type":"object","required":["leg_index","decision_ms","quantity","next_bar_open","historical_bid_ask"]}}
+              }
+            }}}
+          },
+          "400": {"$ref":"#/components/responses/ResearchError400"},
+          "404": {"$ref":"#/components/responses/ResearchError404"},
+          "409": {"$ref":"#/components/responses/ResearchError409"},
+          "429": {"$ref":"#/components/responses/ResearchError429"}
+        }
+      }
+    },
+    "/api/research/jobs/{job_id}/decision-evidence": {
+      "post": {
+        "operationId": "researchDecisionEvidence",
+        "summary": "Compare the evaluation decisions of two completed target proposals or trials.",
+        "description": "Read-only. Uses the published result index, saved fit artifacts and pinned inputs. No job is created. Case filters affect the returned examples; counts describe the entire requested date range.",
+        "parameters": [
+          {"$ref": "#/components/parameters/ResearchJobId"},
+          {"$ref": "#/components/parameters/ResearchOrigin"}
+        ],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ResearchDecisionQuery"}}}},
+        "responses": {
+          "200": {
+            "description": "Agreement by layer and fold plus a stable page of decision cases.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ResearchDecisionEvidence"}}},
+            "headers": {"X-Content-SHA256": {"$ref": "#/components/headers/ResearchContentHash"}}
+          },
+          "400": {"$ref": "#/components/responses/ResearchError400"},
+          "403": {"$ref": "#/components/responses/ResearchError403"},
+          "404": {"$ref": "#/components/responses/ResearchError404"},
+          "409": {"$ref": "#/components/responses/ResearchError409"},
+          "413": {"$ref": "#/components/responses/ResearchError413"},
+          "415": {"$ref": "#/components/responses/ResearchError415"},
+          "429": {"$ref": "#/components/responses/ResearchError429"},
+          "500": {"$ref": "#/components/responses/ResearchError500"},
+          "504": {"$ref": "#/components/responses/ResearchError504"}
+        }
+      }
+    },
+    "/api/research/jobs/{job_id}/cancel": {
+      "post": {
+        "operationId": "researchCancel",
+        "summary": "Request cooperative cancellation.",
+        "description": "Unstarted work is cancelled while batches already admitted finish. Inspect status for the final outcome. A stopped job reports cancel_requested=false.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ResearchJobId"
+          },
+          {
+            "$ref": "#/components/parameters/ResearchOrigin"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchCancel"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ResearchError400"
+          },
+          "403": {
+            "$ref": "#/components/responses/ResearchError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/ResearchError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/ResearchError409"
+          },
+          "413": {
+            "$ref": "#/components/responses/ResearchError413"
+          },
+          "415": {
+            "$ref": "#/components/responses/ResearchError415"
+          },
+          "500": {
+            "$ref": "#/components/responses/ResearchError500"
+          },
+          "503": {
+            "$ref": "#/components/responses/ResearchError503"
+          },
+          "504": {
+            "$ref": "#/components/responses/ResearchError504"
+          }
+        }
+      }
+    },
+    "/api/research/jobs/{job_id}/resume": {
+      "post": {
+        "operationId": "researchResume",
+        "summary": "Resume or rebuild a frozen study.",
+        "description": "Starts a fresh attempt of the same job. The runner verifies frozen dependencies and reuses valid cached stages. Another active writer can produce a conflict or busy response.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ResearchJobId"
+          },
+          {
+            "$ref": "#/components/parameters/ResearchOrigin"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "workers": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 8
+                  }
+                },
+                "required": [
+                  "workers"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ResearchError400"
+          },
+          "403": {
+            "$ref": "#/components/responses/ResearchError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/ResearchError404"
+          },
+          "409": {
+            "$ref": "#/components/responses/ResearchError409"
+          },
+          "413": {
+            "$ref": "#/components/responses/ResearchError413"
+          },
+          "415": {
+            "$ref": "#/components/responses/ResearchError415"
+          },
+          "429": {
+            "$ref": "#/components/responses/ResearchError429"
+          },
+          "500": {
+            "$ref": "#/components/responses/ResearchError500"
+          },
+          "503": {
+            "$ref": "#/components/responses/ResearchError503"
+          },
+          "504": {
+            "$ref": "#/components/responses/ResearchError504"
+          }
+        }
+      }
+    },
+    "/api/health": {
+      "get": {
+        "operationId": "health",
+        "summary": "Check the local service.",
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The Host or Origin did not match this loopback service.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Local dataset, filesystem or service error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The bounded request queue is full.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/catalog": {
+      "get": {
+        "operationId": "catalog",
+        "summary": "List built-in operators and all immutable custom revisions. Custom entries carry their raw definition and latest flag.",
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Operator"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The Host or Origin did not match this loopback service.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Local dataset, filesystem or service error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The bounded request queue is full.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dataset": {
+      "get": {
+        "operationId": "dataset",
+        "summary": "Inspect the active hourly data snapshot.",
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Dataset"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The Host or Origin did not match this loopback service.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Local dataset, filesystem or service error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The bounded request queue is full.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/experiments": {
+      "get": {
+        "operationId": "listExperiments",
+        "summary": "List the latest revision of each experiment.",
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExperimentList"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The Host or Origin did not match this loopback service.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Local dataset, filesystem or service error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The bounded request queue is full.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/experiments/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_-]{1,96}$"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "getExperiment",
+        "summary": "Read the latest complete graph and revision.",
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Experiment"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid JSON, graph, parameters, date window, or computation budget.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The Host or Origin did not match this loopback service.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource or route does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Local dataset, filesystem or service error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The bounded request queue is full.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "saveExperiment",
+        "summary": "Atomically create an immutable experiment revision if expected_revision still matches.",
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Experiment"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid JSON, graph, parameters, date window, or computation budget.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The Host or Origin did not match this loopback service.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The expected revision changed, or a portable custom-node definition contradicts the local immutable version.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "JSON request exceeded 256 KiB.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Writes require application/json.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Local dataset, filesystem or service error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The bounded request queue is full.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/validate": {
+      "post": {
+        "operationId": "validateGraph",
+        "summary": "Validate graph structure, operators, ports, parameters, and lookahead with a small sample.",
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid JSON, graph, parameters, date window, or computation budget.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The Host or Origin did not match this loopback service.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "JSON request exceeded 256 KiB.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Writes require application/json.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Local dataset, filesystem or service error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The bounded request queue is full.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The expected revision changed, or a portable custom-node definition contradicts the local immutable version.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ValidateRequest"
+              }
+            }
+          }
+        },
+        "description": "This check uses a short sample. A long full-archive run may still exceed execution budgets."
+      }
+    },
+    "/api/preview": {
+      "post": {
+        "operationId": "previewGraph",
+        "summary": "Evaluate a graph in the supplied window without adding a run to history.",
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Preview"
+                    },
+                    {
+                      "$ref": "#/components/schemas/CompactPreview"
+                    }
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "Server-Timing": {
+                "description": "Release server stage durations in milliseconds. Use end-to-end client timings to include transfer and decoding.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid JSON, graph, parameters, date window, or computation budget.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The Host or Origin did not match this loopback service.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The expected revision changed, or a portable custom-node definition contradicts the local immutable version.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "JSON request exceeded 256 KiB.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Writes require application/json.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A calculation or refresh is in progress. This request was declined before its operation started.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Local dataset, filesystem or service error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The bounded request queue is full.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewRequest"
+              }
+            }
+          }
+        },
+        "description": "Window bounds are inclusive Unix seconds, clipped to available completed hourly UTC timestamps. Omitted or null bounds select the corresponding archive endpoints. Calculations may use earlier and later archive bars outside the displayed window. Missing required inputs and unavailable future/history are null, and class labels are aligned at the origin. A score above its output band has class +1, below the negative band has class −1, and both boundaries fall inside class 0. No position holding, execution, transaction costs or P&L simulation is implied by these research labels. Repeated labels are separate observations. Per-output lookahead is in hourly bars. Calculation bounds include 800,000 output scores, 8 million node-by-row cells and 160 million estimated window operations. Supply expected_dataset_revision to require a specific loaded snapshot. The SHA-256 graph hash includes the complete JSON graph, including UI layout."
+      }
+    },
+    "/api/run": {
+      "post": {
+        "operationId": "recordRun",
+        "summary": "Evaluate a graph and persist its exact graph, dataset hash, window, scores and OHLCV rows.",
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/SavedRun"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RunSummary"
+                    }
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "Server-Timing": {
+                "description": "Release server stage durations in milliseconds. Use end-to-end client timings to include transfer and decoding.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid JSON, graph, parameters, date window, or computation budget.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The Host or Origin did not match this loopback service.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The expected revision changed, or a portable custom-node definition contradicts the local immutable version.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "JSON request exceeded 256 KiB.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Writes require application/json.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A calculation or refresh is in progress. This request was declined before its operation started.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Local dataset, filesystem or service error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The bounded request queue is full.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunRequest"
+              }
+            }
+          }
+        },
+        "description": "Window bounds are inclusive Unix seconds, clipped to available completed hourly UTC timestamps. Omitted or null bounds select the corresponding archive endpoints. Calculations may use earlier and later archive bars outside the displayed window. Missing required inputs and unavailable future/history are null, and class labels are aligned at the origin. A score above its output band has class +1, below the negative band has class −1, and both boundaries fall inside class 0. No position holding, execution, transaction costs or P&L simulation is implied by these research labels. Repeated labels are separate observations. Per-output lookahead is in hourly bars. Calculation bounds include 800,000 output scores, 8 million node-by-row cells and 160 million estimated window operations. Supply expected_dataset_revision to require a specific loaded snapshot. The SHA-256 graph hash includes the complete JSON graph, including UI layout."
+      }
+    },
+    "/api/backtest-sweeps/plan": {
+      "post": {
+        "operationId":"reviewBacktestSweep","summary":"Review a budgeted parameter search or an exact walk-forward grid",
+        "parameters":[{"$ref":"#/components/parameters/ResearchOrigin"}],
+        "requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/SweepReview"}}}},
+        "responses":{"200":{"description":"plan_id, normalized settings and grid, pins, period role, dated folds, optional confirmation, proposals and maximum replay counts."},"400":{"description":"Invalid grid, UTC dates, costs, controls or causal graph."}}
+      }
+    },
+    "/api/backtest-sweeps": {
+      "get":{"operationId":"listBacktestSweeps","summary":"List local graph sweeps and attempt states, newest first","responses":{"200":{"description":"schema_version and runs array."}}},
+      "post":{"operationId":"launchBacktestSweep","summary":"Register a reviewed plan and acknowledge its background replay",
+        "parameters":[{"$ref":"#/components/parameters/ResearchOrigin"}],
+        "requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","additionalProperties":false,"required":["graph","settings","spec","plan_id"],"properties":{
+          "graph":{"$ref":"#/components/schemas/Graph"},"settings":{"$ref":"#/components/schemas/GraphBacktestSettings"},"spec":{"$ref":"#/components/schemas/WalkForwardSearchSpec"},"plan_id":{"type":"string","pattern":"^[a-f0-9]{64}$"}}}}}},
+        "responses":{"200":{"description":"id, plan_id, state, attempt, prior exposure and progress. Repeating an admitted plan returns its current state."},"409":{"description":"Frozen plan mismatch. Review the current request."},"429":{"description":"Another local sweep is active. Retry after it completes."}}
+      }
+    },
+    "/api/backtest-sweeps/{id}": {
+      "parameters":[{"$ref":"#/components/parameters/SweepId"}],"get":{"operationId":"readBacktestSweepStatus","summary":"Read the attempt, progress and state","responses":{"200":{"description":"Status record with published report SHA-256 on completion."}}}
+    },
+    "/api/backtest-sweeps/{id}/plan": {
+      "parameters":[{"$ref":"#/components/parameters/SweepId"}],"get":{"operationId":"readFrozenBacktestPlan","summary":"Read the admitted plan and source pins","responses":{"200":{"description":"Checked original plan."}}}
+    },
+    "/api/backtest-sweeps/{id}/report": {
+      "parameters":[{"$ref":"#/components/parameters/SweepId"}],"get":{"operationId":"exportBacktestSweep","summary":"Read the verified report, daily evidence and selection receipts","responses":{"200":{"description":"Canonical UTF-8 JSON with a final newline. X-Content-SHA256 commits to the exact response body."},"409":{"description":"Report unavailable or saved evidence failed verification."}}}
+    },
+    "/api/backtest-sweeps/{id}/audit": {
+      "parameters":[{"$ref":"#/components/parameters/SweepId"}],"get":{"operationId":"auditBacktestSweep","summary":"Read all attempt outcomes and terminal per-trial receipts","responses":{"200":{"description":"Attempt timestamps, errors, trial identities and their outcome checksums."}}}
+    },
+    "/api/backtest-sweeps/{id}/cancel": {
+      "parameters":[{"$ref":"#/components/parameters/SweepId"}],"post":{"operationId":"cancelBacktestSweep","summary":"Request a stop after the current replay","parameters":[{"$ref":"#/components/parameters/ResearchOrigin"}],"requestBody":{"$ref":"#/components/requestBodies/SweepControl"},"responses":{"200":{"description":"Current attempt status."}}}
+    },
+    "/api/backtest-sweeps/{id}/retry": {
+      "parameters":[{"$ref":"#/components/parameters/SweepId"}],"post":{"operationId":"retryBacktestSweep","summary":"Start a new recorded attempt with the original inputs after cancellation, interruption or failure","parameters":[{"$ref":"#/components/parameters/ResearchOrigin"}],"requestBody":{"$ref":"#/components/requestBodies/SweepControl"},"responses":{"200":{"description":"Current attempt status. A running or completed attempt is reused."},"409":{"description":"Source, plan or build changed. Register a new sweep."}}}
+    },
+    "/api/backtest-sweeps/{id}/trials/{trial}/backtest": {
+      "parameters":[{"$ref":"#/components/parameters/SweepId"},{"in":"path","name":"trial","required":true,"schema":{"type":"string","pattern":"^[a-f0-9]{64}$"}}],
+      "post":{"operationId":"openSweepTrialChart","summary":"Verify and materialize an already scored trial in the ordinary Backtest chart",
+        "parameters":[{"$ref":"#/components/parameters/ResearchOrigin"}],"requestBody":{"$ref":"#/components/requestBodies/SweepControl"},
+        "responses":{"200":{"description":"Backtest id, ui_url and original trial evidence digest."},"409":{"description":"Trial unavailable or different evidence."}}}
+    },
+    "/api/backtests": {
+      "get": {
+        "operationId": "listGraphBacktests",
+        "summary": "List saved graph backtests with their settings, graph and dataset hashes, and accounting summary. Newest first.",
+        "responses": {"200": {"description": "Object with schema_version and runs. Chart and ledger rows are omitted."}}
+      },
+      "post": {
+        "operationId": "backtestGraph",
+        "summary": "Replay and save a causal graph against its own BTC market",
+        "parameters": [{"$ref": "#/components/parameters/ResearchOrigin"}],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {
+          "type": "object", "additionalProperties": false, "required": ["graph","settings"],
+          "properties": {"graph": {"$ref":"#/components/schemas/Graph"}, "settings": {"$ref":"#/components/schemas/GraphBacktestSettings"}}
+        }}}},
+        "responses": {
+          "200": {"description": "Saved run with id, graph snapshot, dataset_revision, settings, summary, bars, decisions, trades, stops and equity. Open /#backtest/{id} or /#backtest/{id}/{trade_id}."},
+          "400": {"description":"Invalid settings, incompatible graph, unavailable history or a selected output uses future candles."},
+          "403": {"description":"Exact local Origin required."},
+          "429": {"description":"Another graph backtest is running."}
+        }
+      }
+    },
+    "/api/backtests/{id}": {
+      "get": {
+        "operationId": "readGraphBacktest",
+        "summary": "Reopen the verified replay snapshot, including fills and active stops",
+        "parameters": [{"in":"path","name":"id","required":true,"schema":{"type":"string","pattern":"^[0-9a-f]{32}$"}}],
+        "responses":{"200":{"description":"Full recorded replay in the same format as a successful POST. Times are UTC milliseconds."},
+          "404":{"description":"Unknown run."},"409":{"description":"Saved evidence could not be verified."}}
+      }
+    },
+    "/api/runs": {
+      "get": {
+        "operationId": "listRuns",
+        "summary": "List all immutable run metadata, newest persisted ID first.",
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunList"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The Host or Origin did not match this loopback service.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Local dataset, filesystem or service error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The bounded request queue is full.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/runs/{id}/manifest": {
+      "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+      "get": {
+        "operationId": "getRunManifest",
+        "summary": "Read the recorded graph, output descriptors, row count and complete-run summary.",
+        "responses": {"200": {"description": "Same graph, window, IDs and descriptors as the full run, plus row_count and summary. Numeric series are available from the window endpoint."}}
+      }
+    },
+    "/api/runs/{id}/window": {
+      "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+      "post": {
+        "operationId": "readRunWindow",
+        "summary": "Read selected hourly candles and output series from a recorded run.",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "start": {"type":"integer","description":"First included UTC Unix second on the saved hourly grid."},
+            "end": {"type":"integer","description":"Last included UTC Unix second on the saved hourly grid."},
+            "outputs": {"type":"array","maxItems":32,"uniqueItems":true,"items":{"type":"integer","minimum":0},"description":"Zero-based indices in returned order. Omit for all signals or use [] for candles only."}
+          }
+        }}}},
+        "responses": {"200":{"description":"Full-run provenance and window, selected rows and signal arrays, original output_indices and zero-based row_offset. Output stats describe the complete saved window."},"400":{"description":"Invalid range or output selection."}}
+      }
+    },
+    "/api/runs/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_-]{1,96}$"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "getRun",
+        "summary": "Read the stored result without recalculation.",
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedRun"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid JSON, graph, parameters, date window, or computation budget.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The Host or Origin did not match this loopback service.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource or route does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Local dataset, filesystem or service error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The bounded request queue is full.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/refresh": {
+      "post": {
+        "operationId": "refreshData",
+        "summary": "Append completed exchange candles and reload the dataset snapshot.",
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefreshResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid JSON, graph, parameters, date window, or computation budget.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The Host or Origin did not match this loopback service.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "JSON request exceeded 256 KiB.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Writes require application/json.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A calculation or refresh is in progress. This request was declined before its operation started.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Local dataset, filesystem or service error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Exchange refresh failed. The current in-memory dataset is preserved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The bounded request queue is full.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "The refresh exceeded 120 seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/templates.json": {
+      "get": {
+        "operationId": "templates",
+        "summary": "List bundled starter graphs.",
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Template"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The Host or Origin did not match this loopback service.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Local dataset, filesystem or service error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The bounded request queue is full.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/nodes": {
+      "get": {
+        "operationId": "listNodes",
+        "summary": "List latest custom definitions in ascending ID order.",
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NodeLibrary"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The Host or Origin did not match this loopback service.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Local dataset, filesystem or service error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The bounded request queue is full.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/nodes/language": {
+      "get": {
+        "operationId": "nodeLanguage",
+        "summary": "Inspect the expression language, available functions and formula limits.",
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NodeLanguage"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The Host or Origin did not match this loopback service.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Local dataset, filesystem or service error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The bounded request queue is full.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/nodes/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]{0,47}$",
+            "description": "The slugs language and test are reserved for API operations."
+          }
+        }
+      ],
+      "get": {
+        "operationId": "getNode",
+        "summary": "Read the latest revision of a saved custom node.",
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomNode"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid JSON, graph, parameters, date window, or computation budget.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The Host or Origin did not match this loopback service.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource or route does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Local dataset, filesystem or service error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The bounded request queue is full.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "saveNode",
+        "summary": "Atomically create an immutable custom-node revision; use expected_revision 0 to create.",
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomNode"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid JSON, graph, parameters, date window, or computation budget.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The Host or Origin did not match this loopback service.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The expected revision changed, or a portable custom-node definition contradicts the local immutable version.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "JSON request exceeded 256 KiB.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Writes require application/json.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Local dataset, filesystem or service error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The bounded request queue is full.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveNodeRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/nodes/{id}/{revision}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]{0,47}$",
+            "description": "The slugs language and test are reserved for API operations."
+          }
+        },
+        {
+          "name": "revision",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "get": {
+        "operationId": "getNodeRevision",
+        "summary": "Read a specific immutable revision by node ID.",
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomNode"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid JSON, graph, parameters, date window, or computation budget.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The Host or Origin did not match this loopback service.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource or route does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Local dataset, filesystem or service error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The bounded request queue is full.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/nodes/test": {
+      "post": {
+        "operationId": "testNode",
+        "summary": "Bind declared input pins to OHLCV and calculate a preview, with optional parameter overrides and UTC window. This operation creates no saved node, experiment or run.",
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Preview"
+                    },
+                    {
+                      "$ref": "#/components/schemas/CompactPreview"
+                    }
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "Server-Timing": {
+                "description": "Release server stage durations in milliseconds. Use end-to-end client timings to include transfer and decoding.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid JSON, graph, parameters, date window, or computation budget.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The Host or Origin did not match this loopback service.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Experiment revision or expected dataset hash changed. Read the current revision and reconcile before retrying.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "JSON request exceeded 256 KiB.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Writes require application/json.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A calculation or refresh is in progress. This request was declined before its operation started.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Local dataset, filesystem or service error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The bounded request queue is full.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NodeTestRequest"
+              }
+            }
+          }
+        },
+        "description": "Window bounds are inclusive Unix seconds, clipped to available completed hourly UTC timestamps. Omitted or null bounds select the corresponding archive endpoints. Calculations may use earlier and later archive bars outside the displayed window. Missing required inputs and unavailable future/history are null, and class labels are aligned at the origin. A score above its output band has class +1, below the negative band has class −1, and both boundaries fall inside class 0. No position holding, execution, transaction costs or P&L simulation is implied by these research labels. Repeated labels are separate observations. Per-output lookahead is in hourly bars. Calculation bounds include 800,000 output scores, 8 million node-by-row cells and 160 million estimated window operations. Supply expected_dataset_revision to require a specific loaded snapshot. The SHA-256 graph hash includes the complete JSON graph, including UI layout."
+      }
+    }
+  },
+  "components": {
+    "requestBodies": {
+      "SweepControl":{"required":true,"content":{"application/json":{"schema":{"type":"object","maxProperties":0}}}}
+    },
+    "parameters": {
+      "ResearchJobId": {
+        "name": "job_id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        }
+      },
+      "ResearchReplayId": {
+        "name": "replay_id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "ResearchOrigin": {
+        "name": "Origin",
+        "in": "header",
+        "required": true,
+        "description": "Supply the exact HTTP origin of this loopback service, including its nondefault port. Each research POST requires this header even for non-browser clients.",
+        "schema": {
+          "type": "string",
+          "format": "uri",
+          "example": "http://127.0.0.1:8765"
+        }
+      },
+      "SweepId":{"in":"path","name":"id","required":true,"schema":{"type":"string","pattern":"^[a-f0-9]{32}$"}},
+      "ResearchIfNoneMatch": {
+        "name": "If-None-Match",
+        "in": "header",
+        "required": false,
+        "description": "Send one quoted SHA-256 ETag from this endpoint. An exact match returns 304 with an empty body.",
+        "schema": {
+          "type": "string",
+          "pattern": "^\"[0-9a-f]{64}\"$"
+        }
+      }
+    },
+    "responses": {
+      "ResearchUnchanged": {
+        "description": "Unchanged. The response has no body.",
+        "headers": {
+          "X-Content-SHA256": {
+            "$ref": "#/components/headers/ResearchContentHash"
+          },
+          "ETag": {
+            "$ref": "#/components/headers/ResearchETag"
+          }
+        }
+      },
+      "ResearchError400": {
+        "description": "Malformed JSON, ID, settings or local runner request.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "ResearchError403": {
+        "description": "The Host or exact mutation Origin did not match the loopback service.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "ResearchError404": {
+        "description": "The requested job, completed replay, or required artifact was not found.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "ResearchError409": {
+        "description": "The current job state, writer ownership, or a verification check prevents this request.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "ResearchError413": {
+        "description": "The JSON request exceeds 256 KiB.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "ResearchError415": {
+        "description": "Send application/json.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "ResearchError429": {
+        "description": "A job, validator or selected ledger verifier is already running. Retry after it completes.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "ResearchError500": {
+        "description": "Local filesystem, interpreter, data, or response-size failure.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "ResearchError503": {
+        "description": "The bounded HTTP request queue is full.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "ResearchError504": {
+        "description": "The local research runner did not acknowledge or return the requested data within 60 seconds.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      }
+    },
+    "headers": {
+      "ResearchContentHash": {
+        "description": "SHA-256 of the exact UTF-8 bytes for the current full response.",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "ResearchETag": {
+        "description": "Strong ETag containing the quoted response SHA-256.",
+        "schema": {
+          "type": "string",
+          "pattern": "^\"[0-9a-f]{64}\"$"
+        }
+      }
+    },
+    "schemas": {
+      "ResearchFold": {
+        "type": "object",
+        "properties": {
+          "fit": {
+            "type": "string",
+            "format": "date"
+          },
+          "start": {
+            "type": "string",
+            "format": "date"
+          },
+          "end": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "required": [
+          "fit",
+          "start",
+          "end"
+        ],
+        "description": "UTC dates. Fit is the training cutoff. Evaluation starts at start and ends immediately before end."
+      },
+      "ResearchDecisionQuery": {
+        "type": "object",
+        "additionalProperties": false,
+        "not": {"required": ["proposal_ids", "trial_ids"]},
+        "properties": {
+          "proposal_ids": {"type": "array", "description": "Left then right proposal ID in this job. Omit both selectors to choose the unique compatible forward_log and lowpass_change pair.", "minItems": 2, "maxItems": 2, "uniqueItems": true, "items": {"type": "string", "pattern": "^[0-9a-f]{64}$"}},
+          "trial_ids": {"type": "array", "description": "Two completed trials on the same fold, in left/right order. Use instead of proposal_ids for one fold.", "minItems": 2, "maxItems": 2, "uniqueItems": true, "items": {"type": "string", "pattern": "^[0-9a-f]{64}$"}},
+          "start_ms": {"type": "integer", "minimum": 0, "description": "Include decisions at or after this UTC Unix timestamp in milliseconds."},
+          "end_ms": {"type": "integer", "minimum": 0, "description": "Exclude decisions at or after this UTC Unix timestamp in milliseconds."},
+          "match": {"type": "string", "enum": ["action_disagrees", "action_agrees", "prediction_disagrees", "prediction_agrees", "label_disagrees", "label_agrees", "all"], "default": "action_disagrees", "description": "Choose examples on one layer. Each layer has its own comparable denominator."},
+          "offset": {"type": "integer", "minimum": 0, "default": 0, "description": "Offset within the filtered examples ordered by UTC decision time."},
+          "limit": {"type": "integer", "minimum": 1, "maximum": 25, "default": 2},
+          "expected_results_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$", "description": "Pin the published result index. Carry results_sha256 when continuing a page or drilling into a case."}
+        }
+      },
+      "ResearchDecisionEvidence": {
+        "type": "object",
+        "properties": {
+          "job_id": {"type": "string", "pattern": "^[0-9a-f]{32}$"},
+          "results_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+          "comparison_id": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+          "market_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+          "folds": {"type": "array", "items": {"type": "object", "properties": {"counts": {"$ref": "#/components/schemas/ResearchDecisionCounts"}}, "required": ["fold_id", "fit_ms", "start_ms", "end_ms", "left_trial_id", "right_trial_id", "left_fit_id", "right_fit_id", "left_artifact_sha256", "right_artifact_sha256", "counts"]}},
+          "overall": {"$ref": "#/components/schemas/ResearchDecisionCounts"},
+          "cases": {"type": "array", "maxItems": 25, "items": {"type": "object", "properties": {
+            "decision_ms": {"type": "integer"},
+            "source_open_ms": {"type": "integer"},
+            "mark_close": {"type": ["number", "null"]},
+            "left": {"$ref": "#/components/schemas/ResearchDecisionSide"},
+            "right": {"$ref": "#/components/schemas/ResearchDecisionSide"}
+          }, "required": ["fold_id", "decision_ms", "source_open_ms", "mark_close", "left", "right"]}},
+          "page": {"type": "object", "properties": {"match": {"type": "string"}, "offset": {"type": "integer"}, "limit": {"type": "integer"}, "total": {"type": "integer"}, "next_offset": {"type": ["integer", "null"]}}, "required": ["match", "offset", "limit", "total", "next_offset"]}
+        },
+        "required": ["schema_version", "job_id", "results_sha256", "spec_id", "comparison_id", "market_sha256", "feature_id", "feature_artifact_sha256", "instrument", "timeframe_ms", "period_role", "left", "right", "policy", "range", "semantics", "folds", "overall", "cases", "page"]
+      },
+      "ResearchDecisionCounts": {
+        "type": "object",
+        "properties": {
+          "grid": {"type": "integer", "minimum": 0, "description": "Scheduled decisions inside the requested UTC window across the selected evaluation folds."},
+          "outside_range": {"type": "integer", "minimum": 0},
+          "left_only": {"type": "integer", "minimum": 0},
+          "right_only": {"type": "integer", "minimum": 0},
+          "both_absent": {"type": "integer", "minimum": 0},
+          "aligned": {"type": "integer", "minimum": 0},
+          "asof_mismatch": {"type": "integer", "minimum": 0},
+          "asof_unavailable": {"type": "integer", "minimum": 0, "description": "Both records exist but a feature timestamp is unknown or later than issuance."},
+          "label": {"$ref": "#/components/schemas/ResearchLayerCounts"},
+          "prediction": {"$ref": "#/components/schemas/ResearchLayerCounts"},
+          "action": {"$ref": "#/components/schemas/ResearchLayerCounts"}
+        },
+        "required": ["grid","outside_range","left_only","right_only","both_absent","aligned","asof_mismatch","asof_unavailable","label","prediction","action"]
+      },
+      "ResearchLayerCounts": {
+        "type": "object", "required": ["agree","disagree","compared","unavailable"],
+        "additionalProperties": {"type": "integer", "minimum": 0},
+        "description": "compared = agree + disagree. unavailable counts aligned decisions where one or both values for this layer are unavailable."
+      },
+      "ResearchDecisionSide": {
+        "type": ["object", "null"],
+        "description": "Null denotes a missing decision row. A null value within a present row denotes unavailability for that field.",
+        "properties": {
+          "asof_ms": {"type": ["integer", "null"]},
+          "label": {"type": ["number", "null"]},
+          "label_class": {"enum": [-1,0,1,null]},
+          "label_available_ms": {"type": ["integer", "null"]},
+          "label_end_ms": {"type": ["integer", "null"]},
+          "censor": {"type": ["string", "null"]},
+          "prediction": {"type": ["number", "null"]},
+          "prediction_sign": {"enum": [-1,0,1,null]},
+          "action": {"enum": [-1,0,1,null]}
+        },
+        "required": ["asof_ms","label","label_class","label_available_ms","label_end_ms","censor","prediction","prediction_sign","action"]
+      },
+      "ResearchRequestKey": {
+        "type": "string", "minLength": 1, "maxLength": 64,
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+        "description": "Unique per intended launch, scoped to this local job store. Keep the same key and normalized config for retries."
+      },
+      "ResearchLaunch": {
+        "type": "object",
+        "required": ["name", "fold_start", "fold_end", "grid", "workers"],
+        "additionalProperties": false,
+        "properties": {
+          "preset_id": {"type":"string","pattern":"^[a-z0-9][a-z0-9-]{0,39}$"},
+          "preset_revision": {"type":"string","pattern":"^[0-9a-f]{64}$"},
+          "name": {"$ref": "#/components/schemas/ResearchConfig/properties/name"},
+          "fold_start": {"$ref": "#/components/schemas/ResearchConfig/properties/fold_start"},
+          "fold_end": {"$ref": "#/components/schemas/ResearchConfig/properties/fold_end"},
+          "grid": {"$ref": "#/components/schemas/ResearchConfig/properties/grid"},
+          "workers": {"$ref": "#/components/schemas/ResearchConfig/properties/workers"},
+          "request_key": {"$ref": "#/components/schemas/ResearchRequestKey"}
+        }
+      },
+      "ResearchConfig": {
+        "type": "object",
+        "properties": {
+          "preset_id": {"type":"string","pattern":"^[a-z0-9][a-z0-9-]{0,39}$"},
+          "preset_revision": {"type":"string","pattern":"^[0-9a-f]{64}$"},
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "pattern": "^(?=.*\\S)[^\\u0000-\\u001F\\u007F-\\u009F]+$"
+          },
+          "fold_start": {
+            "type": "string",
+            "format": "date"
+          },
+          "fold_end": {
+            "type": "string",
+            "format": "date"
+          },
+          "grid": {
+            "type": "object",
+            "properties": {
+              "targets": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "forward_log",
+                    "first_hit",
+                    "lowpass_change"
+                  ]
+                },
+                "minItems": 1,
+                "maxItems": 256
+              },
+              "horizons": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 720
+                },
+                "minItems": 1,
+                "maxItems": 256
+              },
+              "leverage": {
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "maximum": 125
+                },
+                "minItems": 1,
+                "maxItems": 256
+              },
+              "costs": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "fee_bps": {
+                      "type": "number",
+                      "minimum": 0,
+                      "exclusiveMaximum": 10000
+                    },
+                    "slippage_bps": {
+                      "type": "number",
+                      "minimum": 0,
+                      "exclusiveMaximum": 10000
+                    }
+                  },
+                  "required": [
+                    "fee_bps",
+                    "slippage_bps"
+                  ],
+                  "additionalProperties": false
+                },
+                "minItems": 1,
+                "maxItems": 256
+              },
+              "latency_ms": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 604800000
+                },
+                "minItems": 1,
+                "maxItems": 256
+              }
+            },
+            "required": [
+              "targets",
+              "horizons",
+              "leverage",
+              "costs",
+              "latency_ms"
+            ],
+            "additionalProperties": false,
+            "description": "The Cartesian product of the five arrays must contain 1–256 proposals. Duplicate combinations remain visible as skipped trials."
+          },
+          "workers": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 8
+          }
+        },
+        "required": [
+          "name",
+          "fold_start",
+          "fold_end",
+          "grid",
+          "workers"
+        ],
+        "additionalProperties": false,
+        "description": "All fields are required. Choose fold_start from catalog.folds[].start and fold_end from catalog.folds[].end to span one or more contiguous published folds. Market, feature graph, model, base profile, and filenames come from the server.",
+        "example": {
+          "name": "BTC February development",
+          "fold_start": "2024-02-02",
+          "fold_end": "2024-03-01",
+          "workers": 1,
+          "grid": {
+            "targets": [
+              "forward_log"
+            ],
+            "horizons": [
+              6
+            ],
+            "leverage": [
+              1
+            ],
+            "costs": [
+              {
+                "fee_bps": 4,
+                "slippage_bps": 2
+              }
+            ],
+            "latency_ms": [
+              0
+            ]
+          }
+        }
+      },
+      "ResearchCatalog": {
+        "type": "object",
+        "properties": {
+          "presets": {
+            "description": "Locally registered, revision-pinned development inputs.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["preset_id", "preset_revision", "name", "folds", "defaults", "provenance"],
+              "properties": {
+                "preset_id": {"type": "string"},
+                "preset_revision": {"type": "string"},
+                "name": {"type": "string"},
+                "folds": {"type": "array", "items": {"$ref": "#/components/schemas/ResearchFold"}},
+                "defaults": {"$ref": "#/components/schemas/ResearchConfig"},
+                "provenance": {"type": "object"}
+              }
+            }
+          },
+          "schema_version": {
+            "type": "integer",
+            "const": 1
+          },
+          "defaults": {
+            "$ref": "#/components/schemas/ResearchConfig"
+          },
+          "targets": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "forward_log",
+                "first_hit",
+                "lowpass_change"
+              ]
+            }
+          },
+          "folds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResearchFold"
+            }
+          },
+          "limits": {
+            "type": "object",
+            "properties": {
+              "workers": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "max_proposals": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "max_trials": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "concurrent_jobs": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "ledger_bytes": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "workers",
+              "max_proposals",
+              "max_trials",
+              "concurrent_jobs",
+              "ledger_bytes"
+            ]
+          },
+          "provenance": {
+            "type": "object",
+            "properties": {
+              "instrument": {
+                "type": "string",
+                "const": "BINANCE:USD-M:BTCUSDT"
+              },
+              "period_role": {
+                "type": "string"
+              },
+              "source_role": {
+                "type": "string"
+              },
+              "train_start": {
+                "type": "string",
+                "format": "date"
+              },
+              "gap_hours": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "fixture": {
+                "type": "object"
+              },
+              "base_profile": {
+                "type": "object"
+              },
+              "features": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "model": {
+                "type": "object"
+              },
+              "minimum_acceptable_availability": {
+                "type": "string"
+              },
+              "inputs": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              }
+            },
+            "required": [
+              "instrument",
+              "period_role",
+              "source_role",
+              "train_start",
+              "gap_hours",
+              "fixture",
+              "base_profile",
+              "features",
+              "model",
+              "minimum_acceptable_availability",
+              "inputs"
+            ]
+          }
+        },
+        "required": [
+          "schema_version",
+          "defaults",
+          "targets",
+          "folds",
+          "limits",
+          "provenance"
+        ]
+      },
+      "ResearchStatus": {
+        "type": "object",
+        "properties": {
+          "admission": {
+            "type": "object",
+            "description": "Receipt included in a keyed launch acknowledgement.",
+            "properties": {
+              "request_key": {"$ref": "#/components/schemas/ResearchRequestKey"},
+              "disposition": {"enum": ["created", "reused", "recovered"]},
+              "request_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+            },
+            "required": ["request_key", "disposition", "request_sha256"]
+          },
+          "schema_version": {
+            "type": "integer",
+            "const": 1
+          },
+          "job_id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{32}$"
+          },
+          "spec_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "interrupted",
+              "cancelled",
+              "failed",
+              "invalid",
+              "completed",
+              "completed_with_errors"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "attempt": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "counts": {
+            "type": "object",
+            "required": [
+              "total"
+            ],
+            "properties": {
+              "total": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "message": {
+            "type": "string"
+          },
+          "error": {
+            "type": "string"
+          },
+          "checkpoint_error": {
+            "type": "string"
+          },
+          "results_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        },
+        "required": [
+          "schema_version",
+          "job_id",
+          "spec_id",
+          "state",
+          "name",
+          "attempt",
+          "counts",
+          "created_at",
+          "updated_at"
+        ]
+      },
+      "ResearchJobList": {
+        "type": "object",
+        "properties": {
+          "schema_version": {
+            "type": "integer",
+            "const": 1
+          },
+          "jobs": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/ResearchStatus"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "job_id": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{32}$"
+                    },
+                    "state": {
+                      "const": "unreadable"
+                    },
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "job_id",
+                    "state",
+                    "error"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        "required": [
+          "schema_version",
+          "jobs"
+        ]
+      },
+      "ResearchProposal": {
+        "type": "object",
+        "properties": {
+          "proposal_id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "state": {
+            "enum": [
+              "pending",
+              "skipped",
+              "invalid"
+            ]
+          },
+          "options": {
+            "type": "object",
+            "properties": {
+              "target": {
+                "type": "string",
+                "enum": [
+                  "forward_log",
+                  "first_hit",
+                  "lowpass_change"
+                ]
+              },
+              "horizon_bars": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 720
+              },
+              "leverage": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 125
+              },
+              "fee_bps": {
+                "type": "number",
+                "minimum": 0,
+                "exclusiveMaximum": 10000
+              },
+              "slippage_bps": {
+                "type": "number",
+                "minimum": 0,
+                "exclusiveMaximum": 10000
+              },
+              "latency_ms": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 604800000
+              }
+            },
+            "required": [
+              "target",
+              "horizon_bars",
+              "leverage",
+              "fee_bps",
+              "slippage_bps",
+              "latency_ms"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "values": {
+            "type": "array"
+          }
+        },
+        "required": [
+          "proposal_id"
+        ]
+      },
+      "ResearchValidation": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "schema_version": {
+                "type": "integer",
+                "const": 1
+              },
+              "state": {
+                "enum": [
+                  "valid",
+                  "invalid"
+                ]
+              },
+              "name": {
+                "type": "string"
+              },
+              "spec_id": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "counts": {
+                "type": "object",
+                "required": [
+                  "total"
+                ],
+                "properties": {
+                  "total": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "additionalProperties": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "folds": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ResearchFold"
+                }
+              },
+              "proposals": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ResearchProposal"
+                }
+              }
+            },
+            "required": [
+              "schema_version",
+              "state",
+              "name",
+              "spec_id",
+              "counts",
+              "folds",
+              "proposals"
+            ]
+          },
+          {
+            "$ref": "#/components/schemas/ResearchStatus"
+          }
+        ]
+      },
+      "ResearchManifest": {
+        "type": "object",
+        "properties": {
+          "schema_version": {
+            "type": "integer",
+            "const": 1
+          },
+          "name": {
+            "type": "string"
+          },
+          "context": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "spec_id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "instrument": {
+            "type": "string",
+            "const": "BINANCE:USD-M:BTCUSDT"
+          },
+          "period_role": {
+            "type": "string"
+          },
+          "source_role": {
+            "type": "string"
+          },
+          "folds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResearchFold"
+            }
+          },
+          "base_profile": {
+            "type": "object"
+          },
+          "pins": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          },
+          "sources": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          },
+          "runtime": {
+            "type": "object"
+          },
+          "proposals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResearchProposal"
+            }
+          }
+        },
+        "required": [
+          "schema_version",
+          "name",
+          "context",
+          "spec_id",
+          "instrument",
+          "period_role",
+          "source_role",
+          "folds",
+          "base_profile",
+          "pins",
+          "sources",
+          "runtime",
+          "proposals"
+        ]
+      },
+      "ResearchSummary": {
+        "type": "object",
+        "properties": {
+          "by_side": {
+            "$ref": "#/components/schemas/ResearchBySide"
+          },
+          "initial_equity": {
+            "type": "number"
+          },
+          "final_equity": {
+            "type": "number"
+          },
+          "net_pnl": {
+            "type": "number"
+          },
+          "gross_realized": {
+            "type": "number"
+          },
+          "gross_unrealized": {
+            "type": "number"
+          },
+          "fees": {
+            "type": "number"
+          },
+          "funding": {
+            "type": "number"
+          },
+          "slippage": {
+            "type": "number"
+          },
+          "max_drawdown": {
+            "type": "number",
+            "description": "Positive fraction of peak equity measured at hourly closes."
+          },
+          "turnover_usdt": {
+            "type": "number"
+          },
+          "active_bars": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "fill_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "trade_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "rejection_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "liquidation_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "exchange_sequence_unverified_count": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "by_side",
+          "initial_equity",
+          "final_equity",
+          "net_pnl",
+          "gross_realized",
+          "gross_unrealized",
+          "fees",
+          "funding",
+          "slippage",
+          "max_drawdown",
+          "turnover_usdt",
+          "active_bars",
+          "fill_count",
+          "trade_count",
+          "rejection_count",
+          "liquidation_count",
+          "exchange_sequence_unverified_count"
+        ],
+        "description": "Economic replay summary. Equity, P&L, and costs are in USDT. Funding is signed. Additional accounting and event counters are included."
+      },
+      "ResearchTrial": {
+        "type": "object",
+        "properties": {
+          "trial_id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "proposal_id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "proposal_index": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "dates": {
+            "$ref": "#/components/schemas/ResearchFold"
+          },
+          "state": {
+            "enum": [
+              "pending",
+              "running",
+              "completed",
+              "skipped",
+              "invalid",
+              "failed",
+              "cancelled",
+              "interrupted"
+            ]
+          },
+          "target": {
+            "type": "string",
+            "enum": [
+              "forward_log",
+              "first_hit",
+              "lowpass_change"
+            ]
+          },
+          "horizon_bars": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 720
+          },
+          "n_train": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "training_ids_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "fit_id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "fold_id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "replay_id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "ledger_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/ResearchSummary"
+          },
+          "predictive": {
+            "type": "object",
+            "properties": {
+              "matched": {
+                "type": "object"
+              },
+              "own": {
+                "type": "object"
+              }
+            },
+            "required": [
+              "matched",
+              "own"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "trial_id",
+          "proposal_id",
+          "proposal_index",
+          "dates",
+          "state"
+        ]
+      },
+      "ResearchResults": {
+        "type": "object",
+        "properties": {
+          "schema_version": {
+            "type": "integer",
+            "const": 1
+          },
+          "spec_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "instrument": {
+            "type": "string",
+            "const": "BINANCE:USD-M:BTCUSDT"
+          },
+          "period_role": {
+            "type": "string"
+          },
+          "input_revisions": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          },
+          "base_profile": {
+            "type": "object"
+          },
+          "proposals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResearchProposal"
+            }
+          },
+          "runs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResearchTrial"
+            }
+          },
+          "state": {
+            "const": "invalid"
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "schema_version",
+          "spec_id",
+          "proposals",
+          "runs"
+        ],
+        "description": "A completed attempt returns the published summary index. An interrupted, cancelled or failed attempt returns its checked checkpoint with the same row identities. Summary and predictive fields may be absent from checkpoint rows. An invalid job can have empty arrays and a null spec_id."
+      },
+      "ResearchLedger": {
+        "type": "object",
+        "properties": {
+          "replay_id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "ledger_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/ResearchSummary"
+          },
+          "ledger": {
+            "type": "object",
+            "properties": {
+              "instrument": {
+                "type": "string",
+                "const": "BINANCE:USD-M:BTCUSDT"
+              },
+              "profile": {
+                "type": "object"
+              },
+              "summary": {
+                "type": "object"
+              },
+              "by_side": {
+                "$ref": "#/components/schemas/ResearchBySide"
+              },
+              "fills": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "trades": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "equity_curve": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "funding_events": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "order_clock": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "ambiguities": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "rejections": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "open_position": {
+                "type": [
+                  "object",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "instrument",
+              "profile",
+              "summary",
+              "by_side",
+              "fills",
+              "trades",
+              "equity_curve",
+              "funding_events",
+              "order_clock",
+              "ambiguities",
+              "rejections",
+              "open_position"
+            ]
+          }
+        },
+        "required": [
+          "replay_id",
+          "ledger_sha256",
+          "summary",
+          "ledger"
+        ],
+        "description": "ledger_sha256 commits to the canonical native economic ledger. X-Content-SHA256 covers the delivered UTF-8 response including the surrounding record."
+      },
+      "ResearchCancel": {
+        "type": "object",
+        "properties": {
+          "schema_version": {
+            "type": "integer",
+            "const": 1
+          },
+          "job_id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{32}$"
+          },
+          "cancel_requested": {
+            "type": "boolean"
+          },
+          "attempt": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "state": {
+            "enum": [
+              "queued",
+              "running",
+              "interrupted",
+              "cancelled",
+              "failed",
+              "invalid",
+              "completed",
+              "completed_with_errors"
+            ]
+          }
+        },
+        "required": [
+          "schema_version",
+          "job_id",
+          "cancel_requested"
+        ]
+      },
+      "WalkForwardGrid":{
+        "type":"object","additionalProperties":false,"required":["axes","fold_count","test_days","embargo_days"],
+        "properties":{
+          "axes":{"type":"array","minItems":1,"maxItems":5,"items":{"type":"object","additionalProperties":false,"required":["key","values"],"properties":{
+            "key":{"type":"string","description":"node.<id>.<numeric parameter> or an allowed setting.<field>. Costs and capital are fixed."},
+            "values":{"type":"array","minItems":1,"maxItems":32,"uniqueItems":true,"items":{"type":["number","string","null"]}}}}},
+          "fold_count":{"type":"integer","minimum":2,"maximum":8},"test_days":{"type":"integer","minimum":2,"maximum":90},
+          "embargo_days":{"type":"integer","minimum":1,"maximum":90},"confirmation_days":{"oneOf":[{"const":0},{"type":"integer","minimum":2,"maximum":90}]}
+        }
+      },
+      "WalkForwardSearchSpec":{"oneOf":[{"$ref":"#/components/schemas/WalkForwardGrid"},{"$ref":"#/components/schemas/BudgetedBacktestSearch"}]},
+      "BudgetedBacktestSearch":{
+        "type":"object","additionalProperties":false,"required":["axes","search","fold_count","test_days","embargo_days"],
+        "description":"Distinct proposals within each fold. Random, genetic and TPE search can use full or screened training. Review freezes the search rule, common starting candidates, dated schedule and maximum replays. The verified report contains the realized proposals and their order for each fold.",
+        "properties":{
+          "axes":{"type":"array","minItems":1,"maxItems":12,"items":{"type":"object","additionalProperties":false,"required":["key"],
+            "oneOf":[{"required":["values"]},{"required":["range"]}],
+            "properties":{"key":{"type":"string","maxLength":220},"values":{"type":"array","minItems":1,"maxItems":4096,"uniqueItems":true,"items":{"type":["number","string","null"]}},
+              "range":{"type":"object","required":["start","stop","step"],"additionalProperties":false,"properties":{
+                "start":{"type":"number"},"stop":{"type":"number"},"step":{"type":"number","exclusiveMinimum":0}}}}}},
+          "search":{"type":"object","additionalProperties":false,"required":["method","budget","seed"],
+            "oneOf":[{"properties":{"method":{"const":"successive_halving"}},"not":{"required":["training"]}},
+                     {"properties":{"method":{"enum":["random","ga","tpe"]}},"required":["training"]}],
+            "properties":{
+            "method":{"enum":["random","ga","tpe","successive_halving"],"description":"successive_halving selects the original versioned random-screening implementation for existing clients."},
+            "training":{"enum":["full","screening"]},"promotion":{"const":"score"},
+            "budget":{"type":"integer","minimum":2,"maximum":9007199254740991,"description":"Maximum number of distinct settings proposed per fold. All scheduled folds and confirmation must fit the 3,500-replay limit."},
+            "seed":{"type":"integer","minimum":0,"maximum":4294967295}}},
+          "fold_count":{"type":"integer","minimum":2,"maximum":8},"test_days":{"type":"integer","minimum":2,"maximum":90},
+          "embargo_days":{"type":"integer","minimum":1,"maximum":90},"confirmation_days":{"oneOf":[{"const":0},{"type":"integer","minimum":2,"maximum":90}]}
+        }
+      },
+      "SweepReview":{"type":"object","additionalProperties":false,"required":["graph","settings","spec"],
+        "properties":{"graph":{"$ref":"#/components/schemas/Graph"},"settings":{"$ref":"#/components/schemas/GraphBacktestSettings"},"spec":{"$ref":"#/components/schemas/WalkForwardSearchSpec"}}},
+      "GraphBacktestSettings": {
+        "type":"object","additionalProperties":false,
+        "description":"Dates are UTC, start inclusive and end exclusive. An optional causal exit condition applies on five-minute perpetual and hourly spot. The five-minute profile supports graph stop distances and trailing price levels. Hourly spot supports long/cash and stop_pct.",
+        "properties":{
+          "signal":{"type":"string","description":"Declared causal graph output node ID."},
+          "exit_signal":{"type":["string","null"],"description":"A +1 label requests a next-open exit and blocks entry from that same decision."},
+          "start":{"type":"string","format":"date"},"end":{"type":"string","format":"date"},
+          "side":{"enum":["both","long","short"]},"session":{"enum":["ny","always"]},"period":{"enum":["study","continuous"]},
+          "initial_cash":{"type":"number","minimum":1,"maximum":1000000000},
+          "fee_bps":{"type":"number","minimum":0,"maximum":100},"slippage_bps":{"type":"number","minimum":0,"maximum":100},
+          "initial_stop":{"type":["string","null"]},"trail_stop":{"type":["string","null"]},
+          "trail_mode":{"enum":["distance","price"],"default":"distance","description":"Five-minute trailing stop interpretation. Price mode uses the raw level and a multiplier of one."},
+          "initial_mult":{"type":"number","minimum":0.01,"maximum":100},"trail_mult":{"type":"number","minimum":0.01,"maximum":100},
+          "stop_pct":{"type":["number","null"],"exclusiveMinimum":0,"exclusiveMaximum":100}
+        }
+      },
+      "Graph": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "const": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Nonblank, up to 200 UTF-8 bytes."
+          },
+          "nodes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Node"
+            },
+            "minItems": 1,
+            "maxItems": 96
+          },
+          "outputs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Output"
+            },
+            "minItems": 1,
+            "maxItems": 32
+          },
+          "custom_nodes": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "pattern": "^user\\.[a-z][a-z0-9_-]{0,47}\\.v[1-9][0-9]*$"
+            },
+            "maxProperties": 96,
+            "additionalProperties": {
+              "$ref": "#/components/schemas/NodeDefinition"
+            },
+            "description": "Definitions indexed by immutable user.<id>.v<N> operator names. Omitted definitions are resolved from the local library. Saved graphs and runs always contain resolved versions. An embedded definition that conflicts with the same local version yields 409. A graph including pinned definitions can be at most 240 KiB."
+          }
+        },
+        "required": [
+          "version",
+          "name",
+          "nodes",
+          "outputs"
+        ],
+        "additionalProperties": true,
+        "description": "A directed acyclic graph. Nodes may appear in any order. Additional graph/node fields such as layout coordinates are preserved when saving and hashing."
+      },
+      "Node": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "Unique, nonblank graph node ID, up to 100 UTF-8 bytes."
+          },
+          "op": {
+            "oneOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "source",
+                  "study_input",
+                  "const",
+                  "shift",
+                  "mean",
+                  "std",
+                  "min",
+                  "max",
+                  "ema",
+                  "adjusted_rma",
+                  "exponential_accumulator",
+                  "rolling_quantile",
+                  "sample_on_event",
+                  "latch_until_reset",
+                  "efficiency",
+                  "zscore",
+                  "rank",
+                  "rsi",
+                  "corr",
+                  "tri",
+                  "gauss",
+                  "scale",
+                  "abs",
+                  "pct",
+                  "add",
+                  "sub",
+                  "mul",
+                  "div",
+                  "gt",
+                  "and",
+                  "or",
+                  "where",
+                  "threshold",
+                  "shape_dtw",
+                  "candle_dtw",
+                  "vmd_vintage",
+                  "campaign",
+                  "triple_barrier"
+                ]
+              },
+              {
+                "type": "string",
+                "pattern": "^user\\.[a-z][a-z0-9_-]{0,47}\\.v[1-9][0-9]*$"
+              }
+            ]
+          },
+          "inputs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "params": {
+            "type": "object"
+          },
+          "x": {
+            "type": "number"
+          },
+          "y": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "op"
+        ],
+        "additionalProperties": true,
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "op": {
+                  "enum": [
+                    "source"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "inputs": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 0,
+                  "maxItems": 0
+                },
+                "params": {
+                  "type": "object",
+                  "properties": {
+                    "field": {
+                      "type": "string",
+                      "enum": [
+                        "open",
+                        "high",
+                        "low",
+                        "close",
+                        "volume"
+                      ]
+                    }
+                  },
+                  "required": [],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "op": {
+                  "enum": [
+                    "const"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "inputs": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 0,
+                  "maxItems": 0
+                },
+                "params": {
+                  "type": "object",
+                  "properties": {
+                    "value": {
+                      "type": "number",
+                      "minimum": -1000000000000,
+                      "maximum": 1000000000000
+                    }
+                  },
+                  "required": [],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "op": {
+                  "enum": [
+                    "shift"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "inputs": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1,
+                  "maxItems": 1
+                },
+                "params": {
+                  "type": "object",
+                  "properties": {
+                    "bars": {
+                      "type": "integer",
+                      "minimum": -1441,
+                      "maximum": 1441
+                    }
+                  },
+                  "required": [],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "inputs"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "op": {
+                  "enum": [
+                    "std",
+                    "ema",
+                    "efficiency",
+                    "zscore",
+                    "rank",
+                    "rsi"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "inputs": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1,
+                  "maxItems": 1
+                },
+                "params": {
+                  "type": "object",
+                  "properties": {
+                    "window": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 1441
+                    }
+                  },
+                  "required": [],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "inputs"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "op": {
+                  "enum": [
+                    "corr"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "inputs": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                "params": {
+                  "type": "object",
+                  "properties": {
+                    "window": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 1441
+                    }
+                  },
+                  "required": [],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "inputs"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "op": {
+                  "enum": [
+                    "tri",
+                    "gauss"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "inputs": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1,
+                  "maxItems": 1
+                },
+                "params": {
+                  "type": "object",
+                  "properties": {
+                    "radius": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 720
+                    }
+                  },
+                  "required": [],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "inputs"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "op": {
+                  "enum": [
+                    "scale"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "inputs": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1,
+                  "maxItems": 1
+                },
+                "params": {
+                  "type": "object",
+                  "properties": {
+                    "factor": {
+                      "type": "number",
+                      "minimum": -1000000000000,
+                      "maximum": 1000000000000
+                    }
+                  },
+                  "required": [],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "inputs"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "op": {
+                  "enum": [
+                    "abs"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "inputs": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1,
+                  "maxItems": 1
+                },
+                "params": {
+                  "type": "object",
+                  "properties": {},
+                  "required": [],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "inputs"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "op": {
+                  "enum": [
+                    "pct",
+                    "add",
+                    "sub",
+                    "mul",
+                    "div",
+                    "gt",
+                    "and",
+                    "or"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "inputs": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                "params": {
+                  "type": "object",
+                  "properties": {},
+                  "required": [],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "inputs"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "op": {
+                  "enum": [
+                    "where"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "inputs": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 3,
+                  "maxItems": 3
+                },
+                "params": {
+                  "type": "object",
+                  "properties": {},
+                  "required": [],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "inputs"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "op": {
+                  "enum": [
+                    "threshold"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "inputs": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1,
+                  "maxItems": 1
+                },
+                "params": {
+                  "type": "object",
+                  "properties": {
+                    "band": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1000000000000
+                    }
+                  },
+                  "required": [],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "inputs"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "op": {
+                  "enum": [
+                    "min",
+                    "max"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "inputs": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1,
+                  "maxItems": 1
+                },
+                "params": {
+                  "type": "object",
+                  "properties": {
+                    "window": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 2883
+                    }
+                  },
+                  "required": [],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "inputs"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "op": {
+                  "enum": [
+                    "mean"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "inputs": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1,
+                  "maxItems": 1
+                },
+                "params": {
+                  "type": "object",
+                  "properties": {
+                    "window": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 2883
+                    },
+                    "summation": {
+                      "type": "string",
+                      "enum": [
+                        "stable",
+                        "ordered"
+                      ],
+                      "default": "stable"
+                    }
+                  },
+                  "required": [],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "inputs"
+              ]
+            }
+          },
+          {
+            "if": {"properties": {"op": {"enum": ["shape_dtw", "candle_dtw"]}}},
+            "then": {
+              "required": ["inputs"],
+              "properties": {
+                "params": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "window": {"type": "integer", "minimum": 2, "maximum": 128, "default": 24},
+                    "radius": {"type": "integer", "minimum": 0, "maximum": 32, "default": 4},
+                    "floor": {"type": "number", "minimum": 1e-9, "maximum": 1000000, "default": 0.0003}
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {"properties": {"op": {"const": "shape_dtw"}}},
+            "then": {"properties": {"inputs": {"minItems": 2, "maxItems": 2}}}
+          },
+          {
+            "if": {"properties": {"op": {"const": "candle_dtw"}}},
+            "then": {"properties": {"inputs": {"minItems": 10, "maxItems": 10}}}
+          },
+          {
+            "if": {"properties": {"op": {"const": "vmd_vintage"}}},
+            "then": {
+              "required": ["inputs"],
+              "properties": {
+                "inputs": {"minItems": 1, "maxItems": 1},
+                "params": {
+                  "type": "object",
+                  "description": "The engine also requires phase below cadence, cadence divisible by stride, and at + delta below window.",
+                  "additionalProperties": false,
+                  "properties": {
+                    "window": {"type": "integer", "minimum": 16, "maximum": 256, "multipleOf": 2, "default": 144},
+                    "stride": {"type": "integer", "minimum": 1, "maximum": 24, "default": 4},
+                    "cadence": {"type": "integer", "minimum": 1, "maximum": 168, "default": 12},
+                    "phase": {"type": "integer", "minimum": 0, "maximum": 167, "default": 11},
+                    "alpha": {"type": "integer", "minimum": 1, "maximum": 100000, "default": 2000},
+                    "at": {"type": "integer", "minimum": 0, "maximum": 255, "default": 0},
+                    "delta": {"type": "integer", "minimum": 0, "maximum": 255, "default": 0},
+                    "measure": {"type": "string", "enum": ["slow", "middle", "fast", "residual", "slow_middle", "oscillation", "iterations"], "default": "slow"}
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {"properties": {"op": {"const": "campaign"}}},
+            "then": {
+              "required": ["inputs"],
+              "properties": {
+                "inputs": {"minItems": 5, "maxItems": 5},
+                "params": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "timeout": {"type": "integer", "minimum": 1, "maximum": 1441, "default": 120},
+                    "multiple": {"type": "number", "minimum": 0.01, "maximum": 100, "default": 1},
+                    "output": {"type": "string", "enum": ["request", "reason"], "default": "request"}
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "op": {
+                  "enum": [
+                    "triple_barrier"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "inputs": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 3,
+                  "maxItems": 3
+                },
+                "params": {
+                  "type": "object",
+                  "properties": {
+                    "horizon": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 720,
+                      "default": 4
+                    },
+                    "up": {
+                      "type": "number",
+                      "minimum": 1e-06,
+                      "maximum": 10000,
+                      "default": 1
+                    },
+                    "down": {
+                      "type": "number",
+                      "minimum": 1e-06,
+                      "maximum": 99.999999,
+                      "default": 1
+                    }
+                  },
+                  "required": [],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "inputs"
+              ]
+            }
+          }
+        ]
+      },
+      "Output": {
+        "type": "object",
+        "properties": {
+          "node": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "description": "Defaults to node ID."
+          },
+          "role": {"enum":["indicator","entry","exit","initial_stop","trail_stop","target"],"description":"Optional chart style and suggestion for Backtest setup."},
+          "color": {"type":"string","pattern":"^#[0-9a-fA-F]{6}$","description":"Optional default series color, overridden by local chart preferences."},
+          "band": {
+            "type": "number",
+            "minimum": 0,
+            "default": 0
+          }
+        },
+        "required": [
+          "node"
+        ],
+        "additionalProperties": true
+      },
+      "Operator": {
+        "type": "object",
+        "properties": {
+          "op": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "group": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "inputs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Input port names, in binding order."
+          },
+          "params": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorParameter"
+            }
+          },
+          "custom": {
+            "type": "boolean"
+          },
+          "latest": {
+            "type": "boolean"
+          },
+          "definition": {
+            "$ref": "#/components/schemas/NodeDefinition"
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]{0,47}$",
+            "description": "The slugs language and test are reserved for API operations."
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "unit": {
+            "type": "string"
+          },
+          "band": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "op",
+          "name",
+          "group",
+          "description",
+          "inputs",
+          "params"
+        ],
+        "additionalProperties": true
+      },
+      "OperatorParameter": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "default": {},
+          "choices": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "min": {
+            "type": "number"
+          },
+          "max": {
+            "type": "number"
+          },
+          "step": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "default"
+        ],
+        "additionalProperties": true
+      },
+      "Dataset": {
+        "type": "object",
+        "properties": {
+          "start": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Unix seconds in UTC."
+          },
+          "end": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Unix seconds in UTC."
+          },
+          "step": {
+            "const": 3600,
+            "type": "integer"
+          },
+          "rows": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "observed": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "missing": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "source": {
+            "type": "string"
+          },
+          "columns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "revision": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "dataset_revision": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        },
+        "required": [
+          "start",
+          "end",
+          "step",
+          "rows",
+          "observed",
+          "missing",
+          "source",
+          "columns",
+          "revision",
+          "dataset_revision"
+        ],
+        "additionalProperties": true
+      },
+      "ExperimentMetadata": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_-]{1,96}$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "updated_at": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Unix seconds in UTC."
+          },
+          "graph_hash": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "revision",
+          "updated_at",
+          "graph_hash"
+        ],
+        "additionalProperties": true
+      },
+      "Experiment": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_-]{1,96}$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "updated_at": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Unix seconds in UTC."
+          },
+          "graph_hash": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "graph": {
+            "$ref": "#/components/schemas/Graph"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "revision",
+          "updated_at",
+          "graph_hash",
+          "graph"
+        ],
+        "additionalProperties": true
+      },
+      "ExperimentList": {
+        "type": "object",
+        "properties": {
+          "experiments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExperimentMetadata"
+            }
+          }
+        },
+        "required": [
+          "experiments"
+        ],
+        "additionalProperties": true
+      },
+      "SaveRequest": {
+        "type": "object",
+        "properties": {
+          "expected_revision": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Use 0 for creation. Otherwise provide the exact revision previously read."
+          },
+          "graph": {
+            "$ref": "#/components/schemas/Graph"
+          }
+        },
+        "required": [
+          "expected_revision",
+          "graph"
+        ],
+        "additionalProperties": true
+      },
+      "ValidateRequest": {
+        "type": "object",
+        "properties": {
+          "graph": {
+            "$ref": "#/components/schemas/Graph"
+          }
+        },
+        "required": [
+          "graph"
+        ],
+        "additionalProperties": true
+      },
+      "ValidResult": {
+        "type": "object",
+        "properties": {
+          "valid": {
+            "type": "boolean",
+            "const": true
+          },
+          "graph_hash": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "outputs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OutputDescriptor"
+            }
+          }
+        },
+        "required": [
+          "valid",
+          "graph_hash",
+          "outputs"
+        ],
+        "additionalProperties": true
+      },
+      "OutputDescriptor": {
+        "type": "object",
+        "properties": {
+          "node": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "band": {
+            "type": "number",
+            "minimum": 0,
+            "default": 0
+          },
+          "lookahead": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Maximum future input offset in market bars for historical evaluation."
+          },
+          "decision_lookahead": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Conservative delay in market bars after the observation close, including future intermediate rows. Zero passes the structural timing check at close."
+          }
+        },
+        "required": [
+          "node",
+          "name",
+          "band",
+          "lookahead"
+        ],
+        "additionalProperties": true
+      },
+      "OutputSeries": {
+        "type": "object",
+        "description": "Raw scores and generic band-based sign labels, aligned to rows by index. The corresponding graph.outputs entry supplies the unit. For USDT or price, use the score as a price overlay and ignore classes. For binary, score 1 means keep and 0 means reject; null means missing or inactive. For directional targets, labels +1, 0, and -1 denote long, flat, and short.",
+        "properties": {
+          "node": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "band": {
+            "type": "number",
+            "minimum": 0,
+            "default": 0
+          },
+          "lookahead": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Maximum future input offset in market bars for historical evaluation."
+          },
+          "decision_lookahead": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Present on previews. Conservative delay in market bars after the observation close, including future intermediate rows."
+          },
+          "scores": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "enum": [
+                -1,
+                0,
+                1,
+                null
+              ]
+            }
+          },
+          "stats": {
+            "$ref": "#/components/schemas/ClassStats"
+          }
+        },
+        "required": [
+          "node",
+          "name",
+          "band",
+          "lookahead",
+          "scores",
+          "labels",
+          "stats"
+        ],
+        "additionalProperties": true
+      },
+      "ClassStats": {
+        "type": "object",
+        "description": "Raw counts named long, flat, and short correspond to positive, within-band, and negative labels for all units. Interpret these counts as trade directions only for directional outputs.",
+        "properties": {
+          "long": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "short": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "flat": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "missing": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "valid": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "mean": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "long",
+          "short",
+          "flat",
+          "missing",
+          "valid",
+          "mean"
+        ],
+        "additionalProperties": true
+      },
+      "MarketRow": {
+        "type": "object",
+        "properties": {
+          "time": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Unix seconds in UTC."
+          },
+          "open": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "high": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "low": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "close": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "volume": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "time",
+          "open",
+          "high",
+          "low",
+          "close",
+          "volume"
+        ],
+        "additionalProperties": true
+      },
+      "Window": {
+        "type": "object",
+        "properties": {
+          "start": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Unix seconds in UTC."
+          },
+          "end": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Unix seconds in UTC."
+          }
+        },
+        "required": [
+          "start",
+          "end"
+        ],
+        "additionalProperties": true
+      },
+      "RequestWindow": {
+        "type": "object",
+        "properties": {
+          "start": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "format": "int64",
+                "description": "Unix seconds in UTC."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "end": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "format": "int64",
+                "description": "Unix seconds in UTC."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "expected_dataset_revision": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "start",
+          "end"
+        ],
+        "additionalProperties": true
+      },
+      "RunRequest": {
+        "type": "object",
+        "properties": {
+          "graph": {
+            "$ref": "#/components/schemas/Graph"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "format": "int64",
+                "description": "Unix seconds in UTC."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "end": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "format": "int64",
+                "description": "Unix seconds in UTC."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "expected_dataset_revision": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "response_format": {
+            "type": "string",
+            "enum": [
+              "full",
+              "summary"
+            ],
+            "default": "full",
+            "description": "Summary still records the entire immutable result, and returns metadata, unit-aware statistics and adjacent label changes."
+          }
+        },
+        "required": [
+          "graph"
+        ],
+        "additionalProperties": true
+      },
+      "Run": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-zA-Z0-9_-]{1,96}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Unix seconds in UTC."
+          },
+          "elapsed_ms": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "graph_hash": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "dataset_revision": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "graph": {
+            "$ref": "#/components/schemas/Graph"
+          },
+          "request": {
+            "$ref": "#/components/schemas/RequestWindow"
+          },
+          "window": {
+            "$ref": "#/components/schemas/Window"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MarketRow"
+            }
+          },
+          "outputs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OutputSeries"
+            }
+          },
+          "dataset_end": {
+            "type": "integer",
+            "description": "Latest available completed UTC hour in this dataset revision, in Unix seconds. Older recorded runs may omit this field."
+          }
+        },
+        "required": [
+          "id",
+          "created_at",
+          "elapsed_ms",
+          "graph_hash",
+          "dataset_revision",
+          "graph",
+          "request",
+          "window",
+          "rows",
+          "outputs"
+        ],
+        "additionalProperties": true
+      },
+      "SavedRun": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_-]{1,96}$"
+          },
+          "created_at": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Unix seconds in UTC."
+          },
+          "elapsed_ms": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "graph_hash": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "dataset_revision": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "graph": {
+            "$ref": "#/components/schemas/Graph"
+          },
+          "request": {
+            "$ref": "#/components/schemas/RequestWindow"
+          },
+          "window": {
+            "$ref": "#/components/schemas/Window"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MarketRow"
+            }
+          },
+          "outputs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OutputSeries"
+            }
+          },
+          "dataset_end": {
+            "type": "integer",
+            "description": "Latest available completed UTC hour in this dataset revision, in Unix seconds. Older recorded runs may omit this field."
+          }
+        },
+        "required": [
+          "id",
+          "created_at",
+          "elapsed_ms",
+          "graph_hash",
+          "dataset_revision",
+          "graph",
+          "request",
+          "window",
+          "rows",
+          "outputs"
+        ],
+        "additionalProperties": true
+      },
+      "Preview": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "null"
+          },
+          "created_at": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Unix seconds in UTC."
+          },
+          "elapsed_ms": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "graph_hash": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "dataset_revision": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "graph": {
+            "$ref": "#/components/schemas/Graph"
+          },
+          "request": {
+            "$ref": "#/components/schemas/RequestWindow"
+          },
+          "window": {
+            "$ref": "#/components/schemas/Window"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MarketRow"
+            }
+          },
+          "outputs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OutputSeries"
+            }
+          },
+          "dataset_end": {
+            "type": "integer",
+            "description": "Latest available completed UTC hour in this dataset revision, in Unix seconds. Older recorded runs may omit this field."
+          }
+        },
+        "required": [
+          "id",
+          "created_at",
+          "elapsed_ms",
+          "graph_hash",
+          "dataset_revision",
+          "graph",
+          "request",
+          "window",
+          "rows",
+          "outputs"
+        ],
+        "additionalProperties": true
+      },
+      "RunMetadata": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_-]{1,96}$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Unix seconds in UTC."
+          },
+          "graph_hash": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "dataset_revision": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "elapsed_ms": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "window": {
+            "$ref": "#/components/schemas/Window"
+          },
+          "row_count": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "created_at",
+          "graph_hash",
+          "dataset_revision",
+          "elapsed_ms",
+          "window",
+          "row_count"
+        ],
+        "additionalProperties": true
+      },
+      "RunList": {
+        "type": "object",
+        "properties": {
+          "runs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RunMetadata"
+            }
+          }
+        },
+        "required": [
+          "runs"
+        ],
+        "additionalProperties": true
+      },
+      "RefreshReport": {
+        "type": "object",
+        "properties": {
+          "added": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "last": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Unix seconds in UTC."
+          },
+          "checked_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "source": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "added",
+          "last",
+          "checked_at",
+          "source"
+        ],
+        "additionalProperties": true
+      },
+      "RefreshResult": {
+        "type": "object",
+        "properties": {
+          "dataset": {
+            "$ref": "#/components/schemas/Dataset"
+          },
+          "refresh": {
+            "$ref": "#/components/schemas/RefreshReport"
+          }
+        },
+        "required": [
+          "dataset",
+          "refresh"
+        ],
+        "additionalProperties": true
+      },
+      "Health": {
+        "type": "object",
+        "properties": {
+          "engine_sha256":{"type":"string","pattern":"^[0-9a-f]{64}$","description":"SHA-256 of the serving Rust executable."},
+          "local_mcp": {
+            "type": "object",
+            "properties": {
+              "python": {"type": "string"}, "bridge": {"type": "string"},
+              "bridge_present": {"type": "boolean"}, "diagnostic_present": {"type": "boolean"},
+              "keyed_launch": {"type": "boolean"}
+            },
+            "required": ["python","bridge","bridge_present","diagnostic_present","keyed_launch"]
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string"
+          },
+          "service": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ok",
+          "status",
+          "service",
+          "version"
+        ],
+        "additionalProperties": true
+      },
+      "Template": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_-]{1,96}$"
+          },
+          "description": {
+            "type": "string"
+          },
+          "graph": {
+            "$ref": "#/components/schemas/Graph"
+          }
+        },
+        "required": [
+          "id",
+          "description",
+          "graph"
+        ],
+        "additionalProperties": true
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "dataset_revision": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "expected_dataset_revision": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "additionalProperties": true
+      },
+      "FormulaParameter": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,39}$"
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 160
+          },
+          "default": {
+            "type": "number",
+            "minimum": -1000000000000.0,
+            "maximum": 1000000000000.0
+          },
+          "min": {
+            "type": "number",
+            "minimum": -1000000000000.0,
+            "maximum": 1000000000000.0
+          },
+          "max": {
+            "type": "number",
+            "minimum": -1000000000000.0,
+            "maximum": 1000000000000.0
+          },
+          "step": {
+            "type": "number",
+            "maximum": 1000000000000.0,
+            "exclusiveMinimum": 0
+          }
+        },
+        "required": [
+          "key",
+          "default",
+          "min",
+          "max",
+          "step"
+        ]
+      },
+      "NodeDefinition": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 160,
+            "description": "At most 160 UTF-8 bytes.",
+            "minLength": 1
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 2048,
+            "description": "At most 2048 UTF-8 bytes."
+          },
+          "inputs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,39}$"
+            },
+            "maxItems": 8,
+            "uniqueItems": true
+          },
+          "params": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FormulaParameter"
+            },
+            "maxItems": 16
+          },
+          "expression": {
+            "type": "string",
+            "maxLength": 2048,
+            "description": "At most 2048 UTF-8 bytes.",
+            "minLength": 1
+          },
+          "unit": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "At most 64 UTF-8 bytes."
+          },
+          "band": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000000000.0
+          }
+        },
+        "required": [
+          "name",
+          "inputs",
+          "expression"
+        ],
+        "description": "A declarative scalar series expression with named input pins and optional numeric controls. The formula language endpoint gives the supported expression grammar, functions and limits. Positive lookahead is propagated into the run outputs."
+      },
+      "CustomNode": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]{0,47}$",
+            "description": "The slugs language and test are reserved for API operations."
+          },
+          "op": {
+            "type": "string",
+            "pattern": "^user\\.[a-z][a-z0-9_-]{0,47}\\.v[1-9][0-9]*$"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "definition": {
+            "$ref": "#/components/schemas/NodeDefinition"
+          }
+        },
+        "required": [
+          "id",
+          "op",
+          "revision",
+          "definition"
+        ]
+      },
+      "NodeLibrary": {
+        "type": "object",
+        "properties": {
+          "nodes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomNode"
+            }
+          }
+        },
+        "required": [
+          "nodes"
+        ]
+      },
+      "SaveNodeRequest": {
+        "type": "object",
+        "properties": {
+          "expected_revision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "definition": {
+            "$ref": "#/components/schemas/NodeDefinition"
+          }
+        },
+        "required": [
+          "expected_revision",
+          "definition"
+        ]
+      },
+      "NodeTestRequest": {
+        "type": "object",
+        "properties": {
+          "definition": {
+            "$ref": "#/components/schemas/NodeDefinition"
+          },
+          "bindings": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "enum": [
+                "open",
+                "high",
+                "low",
+                "close",
+                "volume"
+              ]
+            }
+          },
+          "params": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
+          },
+          "start": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "format": "int64",
+                "description": "Unix seconds in UTC."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "end": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "format": "int64",
+                "description": "Unix seconds in UTC."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "expected_dataset_revision": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "response_format": {
+            "type": "string",
+            "enum": [
+              "full",
+              "compact"
+            ],
+            "default": "full"
+          },
+          "market_cache": {
+            "$ref": "#/components/schemas/MarketCacheToken"
+          }
+        },
+        "required": [
+          "definition",
+          "bindings"
+        ]
+      },
+      "NodeLanguage": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer"
+          },
+          "functions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "signature": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "signature",
+                "description"
+              ]
+            }
+          },
+          "operators": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "precedence_low_to_high": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "grammar": {
+            "type": "string"
+          },
+          "examples": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "limits": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "required": [
+          "version",
+          "functions",
+          "operators",
+          "precedence_low_to_high",
+          "grammar",
+          "examples",
+          "limits"
+        ]
+      },
+      "MarketCacheToken": {
+        "type": "object",
+        "properties": {
+          "dataset_revision": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "start": {
+            "type": "integer"
+          },
+          "end": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "dataset_revision",
+          "start",
+          "end"
+        ],
+        "description": "Use the exact effective UTC window and immutable revision of candles already held by the client. A mismatch returns fresh columns."
+      },
+      "PreviewRequest": {
+        "type": "object",
+        "properties": {
+          "graph": {
+            "$ref": "#/components/schemas/Graph"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "format": "int64",
+                "description": "Unix seconds in UTC."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "end": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "format": "int64",
+                "description": "Unix seconds in UTC."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "expected_dataset_revision": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "response_format": {
+            "type": "string",
+            "enum": [
+              "full",
+              "compact"
+            ],
+            "default": "full"
+          },
+          "market_cache": {
+            "$ref": "#/components/schemas/MarketCacheToken"
+          }
+        },
+        "required": [
+          "graph"
+        ],
+        "additionalProperties": true
+      },
+      "CompactMarket": {
+        "type": "object",
+        "properties": {
+          "start": {
+            "type": "integer"
+          },
+          "step": {
+            "const": 3600
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "columns": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "open": {
+                    "type": "array",
+                    "items": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    }
+                  },
+                  "high": {
+                    "type": "array",
+                    "items": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    }
+                  },
+                  "low": {
+                    "type": "array",
+                    "items": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    }
+                  },
+                  "close": {
+                    "type": "array",
+                    "items": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    }
+                  },
+                  "volume": {
+                    "type": "array",
+                    "items": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "open",
+                  "high",
+                  "low",
+                  "close",
+                  "volume"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "start",
+          "step",
+          "count",
+          "columns"
+        ],
+        "description": "The candle at index i has time start + i × step. Nulls retain their original hourly positions. Columns are null only for an exact client cache hit."
+      },
+      "CompactPreview": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "null"
+          },
+          "created_at": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Unix seconds in UTC."
+          },
+          "elapsed_ms": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "graph_hash": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "dataset_revision": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "graph": {
+            "$ref": "#/components/schemas/Graph"
+          },
+          "request": {
+            "$ref": "#/components/schemas/RequestWindow"
+          },
+          "window": {
+            "$ref": "#/components/schemas/Window"
+          },
+          "outputs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OutputSeries"
+            }
+          },
+          "dataset_end": {
+            "type": "integer",
+            "description": "Latest available completed UTC hour in this dataset revision, in Unix seconds. Older recorded runs may omit this field."
+          },
+          "market": {
+            "$ref": "#/components/schemas/CompactMarket"
+          }
+        },
+        "required": [
+          "id",
+          "created_at",
+          "elapsed_ms",
+          "graph_hash",
+          "dataset_revision",
+          "graph",
+          "request",
+          "window",
+          "outputs",
+          "market"
+        ],
+        "additionalProperties": true
+      },
+      "SummaryOutput": {
+        "type": "object",
+        "properties": {
+          "node": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "band": {
+            "type": "number",
+            "minimum": 0,
+            "default": 0
+          },
+          "lookahead": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Maximum future hourly offset needed by this output. A positive value identifies a retrospective label."
+          },
+          "index": {
+            "type": "integer"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "binary",
+              "directional",
+              "price"
+            ]
+          },
+          "changes": {
+            "type": "integer"
+          },
+          "stats": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClassStats"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "valid": {
+                    "type": "integer"
+                  },
+                  "missing": {
+                    "type": "integer"
+                  },
+                  "mean": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "valid",
+                  "missing",
+                  "mean"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "keep": {
+                    "type": "integer"
+                  },
+                  "reject": {
+                    "type": "integer"
+                  },
+                  "missing_or_inactive": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "keep",
+                  "reject",
+                  "missing_or_inactive"
+                ]
+              }
+            ]
+          },
+          "class_counts": {
+            "$ref": "#/components/schemas/ClassStats"
+          }
+        },
+        "required": [
+          "node",
+          "name",
+          "band",
+          "lookahead",
+          "index",
+          "unit",
+          "kind",
+          "changes",
+          "stats"
+        ],
+        "description": "Changes count disagreements of consecutive nonmissing thresholded labels. Binary outputs include their raw band-based class_counts alongside keep/reject statistics."
+      },
+      "RunSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_-]{1,96}$"
+          },
+          "created_at": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Unix seconds in UTC."
+          },
+          "graph_hash": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "dataset_revision": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "elapsed_ms": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "window": {
+            "$ref": "#/components/schemas/Window"
+          },
+          "name": {
+            "type": "string"
+          },
+          "rows": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "outputs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SummaryOutput"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "created_at",
+          "graph_hash",
+          "dataset_revision",
+          "elapsed_ms",
+          "window",
+          "name",
+          "rows",
+          "outputs"
+        ]
+      },
+      "ResearchSide": {
+        "type": "object",
+        "properties": {
+          "exposure_bars": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "net_pnl": {
+            "type": "number"
+          },
+          "entries": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "exits": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "fees": {
+            "type": "number"
+          },
+          "funding": {
+            "type": "number"
+          },
+          "slippage": {
+            "type": "number"
+          },
+          "gross_realized": {
+            "type": "number"
+          },
+          "gross_unrealized": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "exposure_bars",
+          "net_pnl"
+        ]
+      },
+      "ResearchBySide": {
+        "type": "object",
+        "properties": {
+          "long": {
+            "$ref": "#/components/schemas/ResearchSide"
+          },
+          "short": {
+            "$ref": "#/components/schemas/ResearchSide"
+          },
+          "flat": {
+            "$ref": "#/components/schemas/ResearchSide"
+          }
+        },
+        "required": [
+          "long",
+          "short",
+          "flat"
+        ]
+      }
+    }
+  }
+}

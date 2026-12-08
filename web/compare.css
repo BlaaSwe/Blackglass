@@ -1,0 +1,87 @@
+.rc {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.rc [hidden] {
+  display: none;
+}
+.rc-setup {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.rc-card,
+.rc-metrics:not(:empty) {
+  padding: 14px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.rc-card label {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr);
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 7px;
+  font-size: 13px;
+}
+.rc-card select {
+  width: 100%;
+  min-width: 0;
+}
+.rc-provenance,
+.rc-controls,
+.rc-metric-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 7px 12px;
+}
+.rc-provenance {
+  margin-top: 10px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.rc-provenance code {
+  color: var(--fg);
+}
+.rc-controls span,
+.rc-metric-head span {
+  color: var(--muted);
+  font-size: 13px;
+}
+.rc-metric-head strong {
+  font-size: 18px;
+}
+.rc-metrics:empty {
+  display: none;
+}
+.rc-metrics table {
+  width: auto;
+  margin: 10px 0 0;
+  min-width: min(390px, 100%);
+  font-variant-numeric: tabular-nums;
+}
+.rc-metrics caption {
+  text-align: left;
+  color: var(--muted);
+  padding-bottom: 5px;
+  font-size: 12px;
+}
+.rc-metrics td,
+.rc-metrics th:not(:first-child) {
+  text-align: right;
+}
+.rc-match {
+  color: var(--accent);
+  font-weight: 650;
+}
+@media (max-width: 700px) {
+  .rc-setup {
+    grid-template-columns: 1fr;
+  }
+  .rc-card {
+    padding: 10px;
+  }
+}
