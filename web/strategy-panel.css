@@ -1,0 +1,64 @@
+.strategy-workflow {
+  min-width: 0;
+  color: var(--fg);
+  font-size: 12px;
+  container-type: inline-size;
+}
+
+.strategy-workflow :is(p, ul) { margin: 0; }
+.strategy-intro, .strategy-footer, .strategy-status { padding: 8px; }
+.strategy-intro { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; color: var(--muted); border-bottom: 1px solid var(--line); }
+.strategy-rule { display: grid; gap: 5px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+.strategy-rule-controls { display: flex; align-items: center; gap: 5px; }
+.strategy-browse { justify-self: start; }
+.strategy-assignment { display: flex; flex: 1; align-items: center; gap: 6px; min-width: 0; }
+.strategy-assignment span { flex: 0 0 72px; color: var(--strategy-color); font-weight: 600; }
+.strategy-assignment select { flex: 1; min-width: 0; width: 100%; }
+.strategy-workflow :is(button, input, select) { min-height: 25px; padding-block: 2px; font-size: 12px; }
+.strategy-workflow :is(button, input, select, summary):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.strategy-rule-meta, .strategy-profile, .strategy-recipe-description { color: var(--muted); }
+.strategy-rule-meta.strategy-rule-attention, .strategy-recipe-error { color: var(--warning); }
+.strategy-dependencies summary { width: fit-content; color: var(--muted); cursor: pointer; }
+.strategy-dependencies ul {
+  display: grid;
+  gap: 3px;
+  padding: 4px 0 0;
+  list-style: none;
+}
+.strategy-dependencies li { display: flex; align-items: baseline; flex-wrap: wrap; gap: 3px 6px; min-width: 0; }
+.strategy-dependencies button { min-width: 0; max-width: 100%; white-space: normal; text-align: left; }
+.strategy-dependencies small { color: var(--muted); overflow-wrap: anywhere; }
+.strategy-recipe {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  margin-top: 2px;
+  padding: 6px;
+  background: var(--inset);
+  border: 1px solid var(--line);
+}
+.strategy-recipe label { display: grid; gap: 3px; min-width: 0; }
+.strategy-recipe :is(input, select) { width: 100%; min-width: 0; }
+.strategy-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 96px), 1fr)); gap: 5px; }
+.strategy-recipe button { justify-self: start; }
+.strategy-advanced > summary { width: fit-content; color: var(--muted); cursor: pointer; }
+.strategy-advanced > :not(summary) { margin-top: 6px; }
+.strategy-extra-fields { display: grid; gap: 5px; }
+.strategy-extra-fields:empty { display: none; }
+.strategy-condition { min-width: 0; margin: 0; padding: 5px; border: 1px solid var(--line); }
+.strategy-condition legend { padding-inline: 3px; color: var(--muted); }
+.strategy-condition > button { margin-top: 5px; }
+.strategy-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.strategy-footer button { flex: none; }
+.strategy-status { color: var(--muted); border-top: 1px solid var(--line); }
+.strategy-status:empty, .strategy-recipe-error:empty { display: none; }
+
+@container (max-width: 365px) {
+  .strategy-assignment { flex-direction: column; align-items: stretch; gap: 3px; }
+  .strategy-assignment span { flex-basis: auto; }
+  .strategy-rule-controls { align-items: end; }
+  .strategy-footer { flex-wrap: wrap; }
+}

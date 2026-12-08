@@ -150,10 +150,13 @@
   margin: 2px 0 9px;
   letter-spacing: 0.015em;
 }
-.qe .qe-search {
+.qe .qe-search,
+.qe .qe-purpose {
   width: 100%;
   font-size: 12px;
 }
+.qe .qe-purpose { margin-top: 5px; }
+.qe .qe-rule-shortcuts .qe-section { margin: 8px 0 2px; color: var(--qe-dim); font-size: 11px; }
 .qe .qe-group {
   margin-top: 8px;
 }

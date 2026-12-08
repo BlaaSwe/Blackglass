@@ -14,6 +14,12 @@
   const reference = g => g?.dataset_id === "btc-1h-hawkes-github-v1";
   const defaultMarket = g => !g?.dataset_id || g.dataset_id === "btc-spot-1h";
   const registeredSpot = m => m?.market_type === "spot" && [300,3600].includes(m.step);
+  function legacyFiveMinuteRules(graph) {
+    if (!five(graph)) return {};
+    const outputs = new Set(graph.outputs?.map(output => output.node));
+    return Object.fromEntries(Object.entries({entry:"ny_session", initial_stop:"initial_stop", trail_stop:"trail_stop"})
+      .filter(([, node]) => outputs.has(node)));
+  }
   function element(tag, cls, text) {
     const node = document.createElement(tag);
     if (cls) node.className = cls;
@@ -62,6 +68,12 @@
     const strategy = group("Strategy");
     field(strategy,"signal","Signal output","select").parentElement.classList.add("bt-wide");
     field(strategy,"exit_signal","Exit condition output","select").parentElement.classList.add("bt-wide");
+    const editExit = button("Edit exit in Studio", () => {
+      if (graph && fields.exit_signal.value) editGraph?.(graph,sourceIdentity,fields.exit_signal.value);
+    });
+    editExit.classList.add("bt-wide");
+    editExit.hidden = true;
+    fields.exit_signal.parentElement.after(editExit);
     field(strategy,"side","Trade direction","select",[["both","Long and short"],["long","Long only"],["short","Short only"]]);
     field(strategy,"session","Session","select",[["ny","New York session"],["always","24/7"]]);
     const period = group("Period · UTC");
@@ -201,6 +213,7 @@
     function defaults(g) {
       const tape=bounds(g);
       const intraday=five(g);
+      const legacy=legacyFiveMinuteRules(g);
       const byRole = role => {
         const tagged = g.outputs?.filter(o => o.role === role) ?? [];
         return tagged.length === 1 ? tagged[0] : null;
@@ -210,13 +223,13 @@
       if (reference(g)) return {signal:side?.node || g.outputs?.[0]?.node || "",side:"both",
         session:"always",period:"continuous",start:tape?.first || "2018-01-01",end:tape?.end || "2023-01-01",
         initial_cash:10000,fee_bps:0,slippage_bps:0,stop_pct:null};
-      return {signal:entry?.node || (intraday && g.outputs?.some(o=>o.node==="ny_session")?"ny_session":side?.node || g.outputs?.[0]?.node || ""),
+      return {signal:entry?.node || legacy.entry || side?.node || g.outputs?.[0]?.node || "",
         exit_signal:byRole("exit")?.node ?? null,
         side:intraday?"both":"long", session:intraday?"ny":"always",period:intraday&&!clock(g)?"study":"continuous",
         start:clock(g)?"2026-01-08":intraday?"2024-04-02":tape ? [day(Date.parse(tape.end)/1000-90*DAY),tape.first].sort().at(-1) : "",
         end:clock(g)?"2026-04-01":intraday?"2024-07-01":tape?.end || "", initial_cash:10000,fee_bps:4,slippage_bps:2,
-        initial_stop:intraday ? byRole("initial_stop")?.node || (g.outputs?.some(o=>o.node==="initial_stop")?"initial_stop":null) : null,
-        trail_stop:intraday ? trail?.node || (g.outputs?.some(o=>o.node==="trail_stop")?"trail_stop":null) : null,
+        initial_stop:intraday ? byRole("initial_stop")?.node || legacy.initial_stop || null : null,
+        trail_stop:intraday ? trail?.node || legacy.trail_stop || null : null,
         trail_mode:intraday && ["usdt","price"].includes(String(trail?.unit).toLowerCase()) ? "price" : "distance",
         initial_mult:1,trail_mult:1,stop_pct:2};
     }
@@ -252,8 +265,9 @@
       fields.initial_mult.disabled=!five(graph) || !fields.initial_stop.value;
       fields.trail_mode.disabled=!five(graph) || !fields.trail_stop.value;
       fields.trail_mult.disabled=fields.trail_mode.disabled || fields.trail_mode.value==="price";
+      editExit.hidden=reference(graph) || !fields.exit_signal.value || !editGraph;
     }
-    function setup(g,values) {
+    function setup(g,values,preferRoles=false) {
       graph=g; const intraday=five(g), d=defaults(g);
       const outputs=g.outputs || [], pairs=outputs.map(o=>[o.node,
         [o.name || o.node,QuantOutputStyle.role(o.role)?.label].filter(Boolean).join(" · ")]);
@@ -265,6 +279,15 @@
       if (values) {
         x.exit_signal=values.exit_signal ?? "";
         x.trail_mode=values.trail_mode ?? "distance";
+      }
+      if (preferRoles) {
+        const tagged = role => {
+          const matches = outputs.filter(o => o.role === role);
+          return matches.length === 1 ? matches[0].node : "";
+        };
+        Object.assign(x, {signal:tagged("entry"), exit_signal:tagged("exit"),
+          initial_stop:tagged("initial_stop"), trail_stop:tagged("trail_stop"),
+          trail_mode:d.trail_mode, initial_mult:d.initial_mult, trail_mult:d.trail_mult});
       }
       for (const [k,f] of Object.entries(fields)) {
         f.value=x[k]??"";
@@ -399,7 +422,7 @@
       say(tradeId && tradeId!==selected ? "The linked trade is missing from this run." :
         "Saved run · "+result.trades.length+" closed trades.");
     }
-    async function choose(key) {
+    async function choose(key,preferRoles=false) {
       const signal=requestScope();
       clearRun();graph=null;sourceKey=key;sourceIdentity=null;$(".bt-instrument").textContent="";lock(false);
       sweep.contextChanged();
@@ -413,7 +436,7 @@
         sourceIdentity=key==="draft"?{draft:true}:key==="snapshot"?null:{id:key,revision:record.revision};
         preferenceId=key==="snapshot"?"snapshot."+snapshotHash:key==="draft"?
           (record.id?"saved."+record.id:"draft."+g.name):"saved."+key;
-        setup(g);if(!fields.signal.value) say("Expose a causal signal output in Graph Studio to run this graph.");
+        setup(g,undefined,preferRoles);if(!fields.signal.value) say("Expose a causal signal output in Graph Studio to run this graph.");
         else say("Ready · "+(g.name || "Graph"));
       }catch(e){if(!signal.aborted){lock(false);say(e.message,true);}}
     }
@@ -469,7 +492,7 @@
     $("#bt-share").onclick=()=>{if(graph && !busy)onShare?.(graph,form.checkValidity()?readSettings():null);};
     drawTrades();drawSummary();lock(false);
 
-    async function enter(route="backtest",{useDraft=false}={}) {
+    async function enter(route="backtest",{useDraft=false,preferRoles=false}={}) {
       active=true;lists?.abort();request?.abort();lock(false);
       lists=new AbortController();const signal=lists.signal;
       const [,id,tradeId]=route.replace(/^#/,"").split("/");
@@ -491,7 +514,7 @@
           limitDates(graph);
           renderInstrument(graph,run);
         }
-        if(useDraft){await choose("draft");return;}
+        if(useDraft){await choose("draft",preferRoles);return;}
         if(id && !sweeping || sweeping && graph)return;
         if(run)return;
         const first=sourceKey || sources.value;
@@ -500,5 +523,5 @@
     }
     return {enter,settingsForShare,applySharedSettings,leave(){active=false;lists?.abort();request?.abort();lock(false);layout.leave();sweep.leave();}};
   }
-  window.QuantBacktest={mount};
+  window.QuantBacktest={mount,legacyFiveMinuteRules};
 })();

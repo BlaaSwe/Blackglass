@@ -25,6 +25,7 @@
 .spark figcaption { bottom: -7px; }
 .desk, body[data-view="experiments"] .desk { padding: 6px 8px 14px; max-width: none; }
 body[data-view="experiments"] .desk-commands, body:not([data-view="studio"]) #newCustomNode { display: none; }
+body:not([data-view="studio"]) #openStrategyBuilder { display:none; }
 body:not([data-view="studio"]) #openBacktest { display: none; }
 .workbar #newCustomNode { background: transparent; font-size: 12px; }
 .work-commit { display: flex; align-items: center; gap: 5px; }

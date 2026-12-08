@@ -26,7 +26,7 @@ PRODUCT = {
     "src": """main.rs auto_refresh.rs engine.rs experiments.rs backtest_sweeps.rs formula.rs lib.rs market.rs nodes.rs perp_parquet.rs
               recordings.rs replay.rs replay_cli.rs replay_fills.rs spot_tape.rs store.rs strategy.rs vmd.rs""",
     "web": """analysis.css analysis.js app.js backtest.js backtest-sweep.js backtest.css backtest-chart.js backtest-chart.css chart-axes.js compare.css compare.js graph.css graph.js
-              index.html lab.css layout.css layout.js legacy.js markets.js openapi.json pane-grid.css pane-grid.js
+              index.html lab.css layout.css layout.js legacy.js markets.js openapi.json pane-grid.css pane-grid.js strategy-panel.css strategy-panel.js strategy-recipes.js
               explore.css explore.js share-bundle.js share-ui.js share.css output-lab.css output-lab.js output-recipes.js output-style.js
               preview.js studies.css studies.js study-form.js study-results.css study-results.js
               templates.json workbench.css workshop.css workshop.js workspace-charts.js""",
@@ -42,10 +42,10 @@ PRODUCT = {
     "replay/profiles": "one.json three.json",
     "walkforward": "features.json ledger.py study.py targets.py test_targets.py",
     "bench": "benchmark.py",
-    "tests": """preview.test.js share-bundle.test.js output-recipes.test.js test_interfaces.py
+    "tests": """preview.test.js share-bundle.test.js output-recipes.test.js strategy-recipes.test.js test_interfaces.py
                 test_node_order_browser.py test_starter_examples.py test_workshop_browser.py test_terminal_workspace.py
                 test_output_lab_browser.py test_output_roles_browser.py test_explore_browser.py test_private_sharing.py
-                test_research_api.py test_market_import.py test_multi_market_browser.py""",
+                test_research_api.py test_market_import.py test_multi_market_browser.py test_strategy_builder_browser.py""",
     "strategy_nodes": "install_hawkes.py hawkes_reference.py VMDPY_LICENSE.txt VOLATILITY_HAWKES_LICENSE.txt",
 }
 

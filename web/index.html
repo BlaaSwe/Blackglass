@@ -22,6 +22,7 @@
     <link rel="stylesheet" href="/share.css" />
     <link rel="stylesheet" href="/explore.css" />
     <link rel="stylesheet" href="/output-lab.css" />
+    <link rel="stylesheet" href="/strategy-panel.css" />
     <script defer src="/output-style.js"></script>
     <script defer src="/graph.js"></script>
     <script defer src="/chart-axes.js"></script>
@@ -44,6 +45,8 @@
     <script defer src="/explore.js"></script>
     <script defer src="/output-recipes.js"></script>
     <script defer src="/output-lab.js"></script>
+    <script defer src="/strategy-recipes.js"></script>
+    <script defer src="/strategy-panel.js"></script>
     <script defer src="/markets.js"></script>
     <script defer src="/app.js"></script>
   </head>
@@ -229,6 +232,7 @@
           >
           <div class="work-actions">
             <button type="button" id="exploreExamples" aria-haspopup="dialog" disabled>Examples</button>
+            <button type="button" id="openStrategyBuilder" disabled>Strategy Builder</button>
             <button type="button" id="testOutputs" aria-haspopup="dialog" disabled>Signals &amp; targets</button>
             <button id="undo" aria-label="Undo graph edit" title="Undo graph edit (Ctrl+Z)" disabled>↶</button
             ><button id="redo" aria-label="Redo graph edit" title="Redo graph edit (Ctrl+Shift+Z)" disabled>
@@ -289,6 +293,7 @@
           <div id="studioGrid">
             <div id="editor"></div>
             <div id="studioCharts" hidden></div>
+            <div id="strategyPanel" hidden></div>
           </div>
           <div class="footline">
             <button id="seeResults" class="text-btn">Open signal replay →</button>

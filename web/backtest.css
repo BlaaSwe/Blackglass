@@ -22,6 +22,7 @@ body[data-view="backtest"] :is(.market,.desk-commands,.windowbar,#notice,.feed) 
 .bt-field input { font-family:var(--mono); }
 .bt-field input:disabled { opacity:.45; }
 .bt-wide { grid-column:1 / -1; }
+.bt-form button.bt-wide { justify-self:start; min-height:24px; padding:2px 6px; font-size:12px; }
 .bt-assumptions { font-size:12px; color:var(--muted); }
 .bt-assumptions p { margin:4px 0 0; }
 .bt-identity { margin-top:5px; }

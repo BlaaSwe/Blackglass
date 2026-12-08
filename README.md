@@ -63,6 +63,16 @@ New tapes are stored as immutable Parquet under `data/markets/<id>/`. Choose a n
 
 ## Choose a research workflow
 
+Open **Graph Studio → Strategy Builder** to assign an entry, exit, and optional stops. Use **Build entry signal** or **Build exit condition** to add editable nodes, or choose a node that is already in your graph. The exit row shows its connected nodes so you can jump straight to settings like the EMA window or threshold. Use **Backtest this setup** to carry the current assignments into Backtest.
+
+To build from scratch, add **Market series** in the node library, connect a calculation, then use **Entry signal** and **Exit condition** under **Strategy rules**. Each uses the selected series as its starting input. Choose the comparison and level, then select **Add rule** to wire the nodes and assign the Backtest role automatically. A simple example is RSI above 55 for entry and below 45 for exit. Spot replay runs long/flat.
+
+Open **Advanced conditions** to compare two graph series or add more conditions. **All conditions** requires each comparison to be true. **Any condition** requires at least one. Both wait for all inputs to be available. Set **Fire** to use an active condition on each bar or just the transition from false to true. For example, enter when close is above its EMA and RSI exceeds 55, then exit when either close falls below the EMA or RSI falls below 45. The comparisons and their logic appear as editable graph nodes.
+
+In compatible legacy BTC 5m graphs, **Use existing rules** brings the entry and stop outputs into Strategy Builder. Save the graph to keep those assignments.
+
+The node library's **Node purpose** filter groups operators by entry, exit, protective stop, signal modifier, and research target. A node can appear under more than one purpose.
+
 | Workspace | Use it to |
 | --- | --- |
 | **Graph Studio / Signal Replay** | Trace a formula or label across candles and check coverage and availability. Record graph outputs before comparing versions. |

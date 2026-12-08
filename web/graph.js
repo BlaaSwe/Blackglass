@@ -20,6 +20,23 @@
       (spec?.group || "") + " " + (spec?.name || spec?.op || ""),
     );
 
+  const purposes = [
+    {key:"entry", label:"Entry signals",
+      ops:"gt and or where threshold ema rsi pct efficiency", custom:/\b(entry|breakout|breakdown|rebound|direction|cross(?:ing| over| under| above| below)?)\b/i},
+    {key:"exit", label:"Exit conditions",
+      ops:"gt and or where threshold corr ema rsi min max campaign", custom:/\b(exit|drawdown|cross(?:ing| over| under| above| below)?|prior range|anchor|stop|regime agreement)\b/i},
+    {key:"stop", label:"Protective stops",
+      ops:"min max mean std rolling_quantile study_input const scale add sub mul where sample_on_event", custom:/\b(stop|risk|atr|drawdown|true range|range high|range low|loss cap|volatility scale)\b/i},
+    {key:"modifier", label:"Signal modifiers",
+      ops:"and or where threshold scale add sub mul div abs pct shift sample_on_event latch_until_reset mean std zscore ema adjusted_rma exponential_accumulator rank efficiency corr",
+      custom:/\b(gate|filter|scale|normalize|cap|tolerance|persist\w*|hold|align\w*|weight|size|agreement|confirm\w*|overlay)\b/i},
+    {key:"research", label:"Research targets",
+      ops:"triple_barrier tri gauss shift", custom:/\b(target|forward|outcome|lookahead|centered)\b/i},
+  ].map(purpose => ({...purpose, ops:new Set(purpose.ops.split(" "))}));
+  const suits = (spec, purpose) => purpose.ops.has(spec.op) ||
+    (spec.custom && purpose.custom.test(spec.name || ""));
+  const strategyRuleRoles = ["entry", "exit"];
+
   function element(tag, cls, parent, text) {
     const el = document.createElement(tag);
     if (cls) el.className = cls;
@@ -217,6 +234,11 @@
     search.type = "search";
     search.placeholder = "Find an operation";
     search.setAttribute("aria-label", "Find an operation");
+    const purpose = element("select", "qe-purpose", library);
+    purpose.setAttribute("aria-label", "Node purpose");
+    purpose.add(new Option("All purposes", "all"));
+    for (const filter of purposes) purpose.add(new Option(filter.label, filter.key));
+    const ruleShortcuts = element("div", "qe-rule-shortcuts", library);
     const operations = element("div", "qe-operations", library);
     const expandedGroups = new Map();
     const board = element("div", "qe-board", root);
@@ -323,7 +345,22 @@
     function catalogList() {
       operations.replaceChildren();
       const terms = search.value.trim().toLowerCase().split(/\s+/).filter(Boolean),
+        filter = purposes.find(option => option.key === purpose.value),
+        filtered = terms.length > 0 || !!filter,
         groups = new Map();
+      const rules = typeof options.onBuildRule === "function" ? strategyRuleRoles
+        .map(role => ({role, ...QuantOutputStyle.role(role)}))
+        .filter(({role, label}) => (!filter || filter.key === role) &&
+          terms.every(term => (label.toLowerCase() + "s strategy rules").includes(term))) : [];
+      ruleShortcuts.hidden = !rules.length;
+      ruleShortcuts.replaceChildren();
+      if (rules.length) {
+        element("h4", "qe-section", ruleShortcuts, "Strategy rules");
+        for (const {role, label, color} of rules) {
+          const item = button(ruleShortcuts, "qe-item", label, () => options.onBuildRule(role, selected), "Add " + label);
+          item.style.setProperty("--qe-tone", color);
+        }
+      }
       const sorted = [...specs.values()].sort((a, b) => {
         return groupRank(a.group) - groupRank(b.group) || byName.compare(a.group || "", b.group || "") ||
           Number(b.op === "source") - Number(a.op === "source") ||
@@ -334,14 +371,16 @@
         const pinned = s.latest === false && graph?.custom_nodes?.[s.op];
         if (s.latest === false && !pinned) continue;
         const group = operatorGroup(s);
-        const searchable = [s.name, s.op, group, s.description].join(" ").toLowerCase();
+        const uses = purposes.filter(option => suits(s, option));
+        if (filter && !uses.includes(filter)) continue;
+        const searchable = [s.name, s.op, group, s.description, ...uses.map(option => option.label)].join(" ").toLowerCase();
         if (!terms.every(term => searchable.includes(term))) continue;
         if (!groups.has(group)) {
           const d = element("details", "qe-group", operations);
           d.dataset.group = group;
-          d.open = terms.length > 0 || (expandedGroups.get(group) ?? ["Inputs", "Filters", "Windows"].includes(group));
+          d.open = filtered || (expandedGroups.get(group) ?? ["Inputs", "Filters", "Windows"].includes(group));
           d.addEventListener("toggle", () => {
-            if (!terms.length && d.isConnected) expandedGroups.set(group, d.open);
+            if (!filtered && d.isConnected) expandedGroups.set(group, d.open);
           });
           element("summary", "", d, group);
           groups.set(group, d);
@@ -356,9 +395,10 @@
         );
         if (s.description) b.title = s.description;
       }
-      if (!groups.size) element("p", "qe-help", operations, "No matching operations.");
+      if (!groups.size && !rules.length) element("p", "qe-help", operations, "No matching operations.");
     }
     search.addEventListener("input", catalogList);
+    purpose.addEventListener("change", catalogList);
     function uniqueId(op) {
       let id;
       do {
@@ -599,6 +639,39 @@
       }
       for (const [key, view] of bindings) view.view.dataset.active = String(key === id);
       inspect();
+    }
+    function focusNode(id) {
+      const n = nodeById(id);
+      if (!n) return false;
+      choose(id, true);
+      autoFit = false;
+      cancelAnimationFrame(fitFrame);
+      fitFrame = requestAnimationFrame(() => {
+        if (dead || selected !== id) return;
+        const view = bindings.get(id)?.view;
+        if (view && board.clientWidth && board.clientHeight) {
+          const overlay = inspector.parentElement === root && drawer === "inspector" &&
+            inspectorBtn.getClientRects().length ? inspector.offsetWidth : 0;
+          tx = (board.clientWidth - overlay) / 2 - (n.x + view.offsetWidth / 2) * zoom;
+          ty = board.clientHeight / 2 - (n.y + view.offsetHeight / 2) * zoom;
+          position();
+        }
+        inspector.scrollIntoView({block: "nearest"});
+        (attributes.querySelector("input[type=number]") || attributes.querySelector("select, input, textarea")
+          || nodeTab).focus({preventScroll: true});
+      });
+      return true;
+    }
+    function showPurpose(key) {
+      purpose.value = purposes.some(item => item.key === key) ? key : "all";
+      search.value = "";
+      if (library.parentElement === root) {
+        drawer = "library";
+        syncDrawer();
+      }
+      catalogList();
+      library.scrollIntoView({block:"nearest"});
+      purpose.focus({preventScroll:true});
     }
     function selectField(parent, label, choices, value, change) {
       const sel = element("select");
@@ -1097,7 +1170,7 @@
         shell.remove();
       }};
     }
-    const api = { setGraph, setCatalog, addNode: add, getGraph: () => clone(graph), fit, destroy, dock };
+    const api = { setGraph, setCatalog, addNode: add, focusNode, showPurpose, getGraph: () => clone(graph), fit, destroy, dock };
     editors.set(host, api);
     return api;
   }

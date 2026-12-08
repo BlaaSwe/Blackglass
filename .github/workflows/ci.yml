@@ -33,7 +33,7 @@ jobs:
       - name: Build release binaries
         run: cargo +stable build --release --locked
       - name: Test JavaScript
-        run: node --test tests/preview.test.js tests/share-bundle.test.js tests/output-recipes.test.js
+        run: node --test tests/preview.test.js tests/share-bundle.test.js tests/output-recipes.test.js tests/strategy-recipes.test.js
       - name: Test CLI and API contracts
         env:
           PYTHONPATH: tests;experiments
@@ -47,4 +47,4 @@ jobs:
       - name: Test the studio and private sharing in Chromium
         env:
           PYTHONPATH: tests
-        run: uv run --locked python -B -m unittest -v test_output_lab_browser test_output_roles_browser test_explore_browser test_starter_examples test_private_sharing test_multi_market_browser
+        run: uv run --locked python -B -m unittest -v test_node_order_browser test_output_lab_browser test_output_roles_browser test_explore_browser test_starter_examples test_private_sharing test_multi_market_browser test_strategy_builder_browser

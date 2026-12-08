@@ -75,6 +75,7 @@
     workshop,
     sharing,
     outputLab,
+    strategyPanel,
     marketWorkspace,
     backtester,
     studioLayout,
@@ -270,6 +271,7 @@
     $("previewState").textContent = text;
     $("previewState").classList.toggle("stale", stale);
     outputLab?.update(text, result);
+    strategyPanel?.update(graph, result);
   }
   function persist() {
     try {
@@ -607,7 +609,7 @@
     if (!linking && workspaceLayouts[tab] && location.hash !== "#" + route)
       history.pushState(null, "", "#" + route);
   }
-  function activate(next, writeHash = true, baseWorkspace = false, useDraft = false) {
+  function activate(next, writeHash = true, baseWorkspace = false, useDraft = false, preferRoles = false) {
     const route = next;
     const [kind, spaceId] = route.split("/");
     linking = true;
@@ -635,7 +637,7 @@
     for (const section of all(".view")) section.hidden = section.id !== next;
     renderWorkspaceLinks();
     linking = false;
-    if (next === "backtest") backtester?.enter(route, {useDraft});
+    if (next === "backtest") backtester?.enter(route, {useDraft, preferRoles});
     else backtester?.leave();
     if (deferredPreview && !deferredSpotStartup && (next === "studio" || next === "results")) schedule(0);
     if (next === "results") {
@@ -893,7 +895,7 @@
     notice("Inserted " + branch.name + " as a branch.");
     activate("studio");
   }
-  function insertBranch(branch, distinguishOutputs = false) {
+  function insertBranch(branch, distinguishOutputs = false, strategyRole = null) {
     const value = clone(graph),
       remap = new Map(),
       existing = new Set(value.nodes.map((n) => n.id));
@@ -954,11 +956,41 @@
       }
       value.outputs.push(next);
     }
+    if (strategyRole) setStrategyRole(value, strategyRole, remap.get(branch.outputs[0].node));
     if (value.nodes.length > 96 || value.outputs.length > 32)
       throw new Error("The combined graph exceeds 96 nodes or 32 outputs.");
     edit(value);
     editor.setGraph(graph);
     editor.fit();
+  }
+  function setStrategyRole(value, role, nodeId) {
+    if (!["entry","exit","initial_stop","trail_stop"].includes(role)) throw Error("Choose a strategy role.");
+    if (nodeId) {
+      const node = value.nodes.find(n => n.id === nodeId);
+      if (!node) throw Error("Choose a node from this graph.");
+      let out = value.outputs.find(o => o.node === nodeId);
+      if (out?.role && out.role !== role && out.role !== "indicator") {
+        const label = QuantOutputStyle.role(out.role)?.label ?? out.role;
+        throw Error("This output is assigned to " + label + ". Clear that role or choose another node.");
+      }
+      if (!out) {
+        if (value.outputs.length >= 32) throw Error("The graph limit is 32 outputs.");
+        out = {node:nodeId, name:node.name || node.id, band:0};
+        value.outputs.push(out);
+      }
+      out.role = role;
+    }
+    for (const out of value.outputs)
+      if (out.role === role && out.node !== nodeId) delete out.role;
+  }
+  function openStrategyBuilder() {
+    if (tab !== "studio") activate("studio");
+    studioLayout.reveal("strategy");
+  }
+  function focusGraphNode(id) {
+    if (tab !== "studio") activate("studio");
+    studioLayout.reveal("graph");
+    requestAnimationFrame(() => editor.focusNode(id));
   }
   function updateStudioCharts(result) {
     studioCharts?.setResult(result);
@@ -1481,6 +1513,7 @@
   }
   function bind() {
     $("openBacktest").onclick = () => activate("backtest", true, false, true);
+    $("openStrategyBuilder").onclick = openStrategyBuilder;
     for (const b of all("[data-tab]")) b.onclick = () => activate(b.dataset.tab, true, true);
     window.addEventListener("hashchange", () => activate(location.hash.slice(1) || "studio", false, true));
     $("newCustomNode").onclick = () => {
@@ -1681,7 +1714,48 @@
       graph,
       onChange: edit,
       onOpenCustom: (op, id) => openNodeDefinition(op, id).catch((e) => notice(e.message, true)),
+      onBuildRule(role, source) {
+        openStrategyBuilder();
+        strategyPanel.build(role, source);
+      },
     });
+    strategyPanel = QuantStrategyPanel.mount($("strategyPanel"), {
+      getGraph: () => graph,
+      operatorName: op => catalog.find(spec => spec.op === op)?.name,
+      assign(role, nodeId) {
+        const value = clone(graph);
+        setStrategyRole(value, role, nodeId);
+        edit(value);
+        editor.setGraph(graph);
+      },
+      suggestedRules: QuantBacktest.legacyFiveMinuteRules,
+      assignSuggested(rules) {
+        const value = clone(graph);
+        for (const [role, nodeId] of rules) setStrategyRole(value, role, nodeId);
+        edit(value);
+        editor.setGraph(graph);
+      },
+      focusNode: focusGraphNode,
+      browseNodes(role) {
+        studioLayout.reveal("graph");
+        requestAnimationFrame(() => editor.showPurpose(role === "entry" || role === "exit" ? role : "stop"));
+      },
+      addRule(role, recipeId, form) {
+        const branch = QuantStrategyRecipes.create(recipeId, form, graph);
+        if (branch.outputs[0].role !== role) throw Error("Choose a recipe for this role.");
+        insertBranch(branch, true, role);
+      },
+      backtest() {
+        if (graph.outputs.filter(out => out.role === "entry").length !== 1)
+          throw Error("Assign one entry signal to open this setup in Backtest.");
+        for (const role of ["exit", "initial_stop", "trail_stop"]) {
+          if (graph.outputs.filter(out => out.role === role).length > 1)
+            throw Error("Choose one " + QuantOutputStyle.role(role).label.toLowerCase() + " for this setup.");
+        }
+        activate("backtest", true, false, true, true);
+      },
+    });
+    $("openStrategyBuilder").disabled = false;
     marketWorkspace = QuantMarkets.mount({api, list:() => markets, refresh:refreshMarkets, graph:() => graph,
       primary:usePrimaryMarket, add:addMarketSeries, refreshBtc, manage:() => activate("markets"),
       onWorkingSet:() => applyCatalog(graph, true)});
@@ -1706,13 +1780,17 @@
     backtester = window.QuantBacktest.mount($("backtest"), {
       getDraft: () => ({graph: clone(graph), id: savedId, revision, dirty}),
       onShare: (value,settings) => openStrategyShare(value,settings),
-      editGraph: (value, source) => {
+      editGraph: (value, source, nodeId) => {
         const sameRevision = source?.id && savedId === source.id && revision === source.revision;
         if (!source?.draft && !(sameRevision && JSON.stringify(graph) === JSON.stringify(value))) {
           if (!checkReplace()) return;
           install(clone(value), source?.id || null, source?.revision || 0, !source?.id);
         }
         activate("studio");
+        if (nodeId) {
+          openStrategyBuilder();
+          focusGraphNode(nodeId);
+        }
       },
     });
     if (window.RunCompare)
@@ -1729,6 +1807,7 @@
       types: {
         graph: { label:"Graph editor", getElement:() => $("editor") },
         chart: { label:"Graph preview", duplicateAs:"chart-extra", getElement:() => $("studioCharts") },
+        strategy: { label:"Strategy Builder", single:true, width:6, height:14, getElement:() => $("strategyPanel") },
         library: { label:"Node library", single:true, width:3, height:10, create:body => editor.dock("library", body) },
         inspector: { label:"Node inspector", single:true, width:3, height:10, create:body => editor.dock("inspector", body) },
         ...studioFeed.types,
